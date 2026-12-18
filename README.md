@@ -18,7 +18,7 @@ cd agentic-url-shortener
 
 1. Open http://localhost:8080.
 2. Click **Basic**, then **Build it**.
-3. Click **Approve** on each step it asks about (about a minute; it really builds and tests the app).
+3. Click **Approve** on each step it asks about (it really builds and tests the app: the first build on a computer downloads libraries and takes a few minutes at most, later runs are faster; a timer on each step shows progress).
    Click **Reject** instead and it rolls back and pauses safely. **Stop** pauses a run at any time. A paused run always offers **Continue from this step** or **Start over**.
 4. It opens **Try your app**: shorten a link and click it.
 
