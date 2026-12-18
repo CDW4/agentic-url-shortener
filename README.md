@@ -5,6 +5,24 @@ lifecycle, from requirements to a released, tested Java/Spring URL shortener. Ag
 work. An orchestrator decides what runs next. A person approves the risky steps and signs off
 the release.
 
+## Quick start
+
+Needs **Java 21** and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
+
+```bash
+git clone https://github.com/CDW4/agentic-url-shortener.git
+cd agentic-url-shortener
+./gradlew bootRun            # Windows: gradlew.bat bootRun
+```
+
+1. Open http://localhost:8080.
+2. Click **Basic**, then **Build it**.
+3. Click **Approve** on each step it asks about (about a minute; it really builds and tests the app).
+4. When it says your app is ready, shorten a link and click it.
+
+Try **Something breaks** to watch it retry, fall back and roll back. Tests: `./gradlew test`
+(seconds) or `./gradlew e2eTest` (all 6 scenarios with real builds, ~6 min).
+
 ## How it works
 
 ```mermaid
@@ -112,22 +130,11 @@ xychart-beta
 | [Ambiguous](examples/runs/ambiguous) | "We need to handle way more traffic, have better analytics, and it should be secure too." | Asks questions, writes down defaults, lists out-of-scope items, re-plans when an answer changes | 86 pass | 96.9% | 1 re-plan |
 | [Rollback](examples/runs/rollback) | "Build a URL shortener where links can expire." plus a planted bad change | A test fails, it rolls back, redoes the work with the same approvals, and passes | 81 pass | 96.4% | 1 rollback |
 
-## Run it
-
-Needs Java 21, Gradle 8 and git.
-
-```bash
-gradle bootRun
-```
-
-Open http://localhost:8080 and pick an example or type a request. Answer any questions,
-approve or reject the steps, then try the shortener. **Something breaks** injects faults so
-you can watch the retry, fallback and rollback. A run takes about 30–60 seconds because it
-really builds and tests the generated service.
+## More on running
 
 Each run is saved in `runs/<id>/`: `workspace/` (the generated service as a git repository),
 `report.md`, `audit.jsonl` and `metrics.json`. To start the generated service:
-`cd runs/<id>/workspace && SHORTENER_APIKEYS=change-me gradle bootRun --args='--server.port=8081'`.
+`cd runs/<id>/workspace && SHORTENER_APIKEYS=change-me ../../../gradlew bootRun --args='--server.port=8081'`.
 
 The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
 `POST /api/runs/{id}/approvals/{stage}`, `POST /api/runs/{id}/answers`,
@@ -137,9 +144,9 @@ The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
 
 | Level | What | Command |
 |---|---|---|
-| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `gradle test` (seconds) |
-| Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `gradle test` |
-| End to end | The 6 scenarios above with real Gradle builds | `gradle e2eTest` (~6 min) |
+| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `./gradlew test` (seconds) |
+| Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `./gradlew test` |
+| End to end | The 6 scenarios above with real Gradle builds | `./gradlew e2eTest` (~6 min) |
 | Generated service | 73–94 tests per run, a coverage gate of 85% or more, SpotBugs + FindSecBugs | run by the engine |
 
 CI on GitHub Actions runs both suites on every push.

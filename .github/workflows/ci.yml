@@ -12,12 +12,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.3'
       - name: Unit tests
-        run: gradle test --no-daemon
+        run: ./gradlew test --no-daemon
       - name: End-to-end scenarios (real Gradle builds)
-        run: gradle e2eTest --no-daemon
+        run: ./gradlew e2eTest --no-daemon
       - uses: actions/upload-artifact@v4
         if: always()
         with:

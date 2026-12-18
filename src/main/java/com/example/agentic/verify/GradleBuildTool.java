@@ -93,8 +93,19 @@ public class GradleBuildTool implements BuildTool {
         }
     }
 
+    /** $GRADLE if set, else this project's own wrapper (so only Java is needed), else gradle on the PATH. */
+    static final String GRADLE = resolveGradle();
+
+    private static String resolveGradle() {
+        String fromEnv = System.getenv("GRADLE");
+        if (fromEnv != null && !fromEnv.isBlank()) return fromEnv;
+        boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+        Path wrapper = Path.of(windows ? "gradlew.bat" : "gradlew").toAbsolutePath();
+        return java.nio.file.Files.isRegularFile(wrapper) ? wrapper.toString() : "gradle";
+    }
+
     private static Result gradle(Path project, String... tasks) {
-        List<String> cmd = new ArrayList<>(List.of(System.getenv().getOrDefault("GRADLE", "gradle")));
+        List<String> cmd = new ArrayList<>(List.of(GRADLE));
         cmd.addAll(List.of(tasks));
         cmd.addAll(List.of("--console=plain", "--warning-mode=none", "-q"));
         try {
