@@ -53,7 +53,7 @@ public class DocsAgent implements Agent {
         @SuppressWarnings("unchecked")
         List<String> ops = List.copyOf((java.util.Collection<String>) run.output("api_contract").getOrDefault("operations", List.of()));
         ws.write("README.md", "# URL Shortener\n\nVersion " + version + ". Built by the agentic SDLC engine from the request:\n\n> "
-                + run.text() + "\n\nJava 21, Spring Boot 3, Spring Data JPA, Flyway.\n\n## Run it\n\n```bash\n"
+                + run.text() + "\n\nJava 17+, Spring Boot 3, Spring Data JPA, Flyway.\n\n## Run it\n\n```bash\n"
                 + "export SHORTENER_APIKEYS=change-me\nexport SHORTENER_VISITORHASHSALT=$(openssl rand -hex 16)\ngradle bootRun\n```\n\n"
                 + "```bash\ncurl -s -X POST localhost:8080/api/v1/links -H 'X-API-Key: change-me' \\\n     -H 'Content-Type: application/json' -d '{\"url\": \"https://example.com\"}'\n```\n\n"
                 + "## API\n\n" + String.join("\n", ops.stream().map(o -> "- `" + o + "`").toList()) + "\n\nThe full contract is `docs/openapi.json`. Decision records are in `docs/adr/`.\n");
