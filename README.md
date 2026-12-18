@@ -7,7 +7,8 @@ the release.
 
 ## Quick start
 
-Needs **Java 17 or newer** (tested on 17, 21 and 25) and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
+Needs **Java 17 or newer** (tested on 17, 21 and 25; check with `java -version`) and **git**.
+Nothing else: the Gradle wrapper downloads Gradle 9 on the first run (about a minute).
 
 ```bash
 git clone https://github.com/CDW4/agentic-url-shortener.git
@@ -18,14 +19,22 @@ cd agentic-url-shortener
 1. Open http://localhost:8080.
 2. Click **Basic**, then **Build it**.
 3. Click **Approve** on each step it asks about (about a minute; it really builds and tests the app).
+   Click **Reject** instead and it rolls back and stops safely; **Resume from this step** carries on.
 4. When it says your app is ready, shorten a link and click it.
 
 Try **Something breaks** to watch it retry, fall back and roll back. Tests: `./gradlew test`
 (seconds) or `./gradlew e2eTest` (all 6 scenarios with real builds, ~6 min).
 
+If it won't start:
+
+| You see | Do this |
+|---|---|
+| `Unsupported class file major version` or a Java version error | Use Java 17 or newer: set `JAVA_HOME` to that JDK, or pick it in your IDE |
+| `Port 8080 was already in use` | `./gradlew bootRun --args='--server.port=8081'` and open port 8081 |
+
 ### In an IDE
 
-Both need a **Java 17+ JDK** selected for the project. Run configurations are included.
+Both need a **Java 17+ JDK** selected for the project (in IntelliJ also check **Settings → Build Tools → Gradle → Gradle JVM**). Run configurations are included.
 
 | | IntelliJ IDEA (Community or Ultimate) | VS Code |
 |---|---|---|
@@ -52,7 +61,8 @@ flowchart TD
 
 1. **Requirements** turns the text into known capabilities. If something is unclear, it asks.
 2. **Design** decides the changes and their order, and adds them to the graph.
-3. Risky changes **wait for a person**. Approve and the change runs; reject and the run stops safely.
+3. Risky changes **wait for a person**. Approve and the change runs; reject and the run rolls back and stops safely, then **Resume** carries on from that step
+   with your earlier approvals still valid.
 4. Each change is applied and committed to git. Independent changes run in parallel.
 5. **Integrate** compiles the project. **Tests**, **security** and **API contract** then run in parallel.
 6. **Docs**, then **release** after sign-off: a git tag, a report and metrics.
@@ -98,7 +108,7 @@ pass, for example the code compiles, tests pass, or there are no blocking findin
 | Temporary error | Retry, waiting longer each time | 3 attempts |
 | Tool unavailable | Backup agent (SpotBugs → rules scanner) | - |
 | A check fails after code changed | `git reset` to the checkpoint and redo | 1 time |
-| Fails again, or a person rejects | Roll back and stop safely; nothing is released | - |
+| Fails again, or a person rejects | Roll back and stop safely; nothing is released | After a reject, a person can resume from that step |
 | Someone changes an answer | Discard the plan and re-plan; earlier approvals are withdrawn | - |
 | Too many failures | Safe stop | 8 errors |
 
@@ -157,7 +167,7 @@ The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
 
 | Level | What | Command |
 |---|---|---|
-| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `./gradlew test` (seconds) |
+| Engine | Approvals, reject and resume, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `./gradlew test` (seconds) |
 | Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `./gradlew test` |
 | End to end | The 6 scenarios above with real Gradle builds | `./gradlew e2eTest` (~6 min) |
 | Generated service | 73–94 tests per run, a coverage gate of 85% or more, SpotBugs + FindSecBugs | run by the engine |
