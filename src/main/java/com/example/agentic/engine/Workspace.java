@@ -36,6 +36,7 @@ public class Workspace {
             throw new UncheckedIOException(e);
         }
         git("init", "-q", "-b", "main");
+        git("config", "core.autocrlf", "false"); // keep LF on Windows too, so recipe anchors match after a rollback
         git("add", "-A");
         git("-c", "user.name=orchestrator", "-c", "user.email=orchestrator@agents.local", "commit", "-q", "-m", "workspace created");
     }

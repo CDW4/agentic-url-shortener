@@ -35,7 +35,7 @@ public final class RecipeApplier {
                     Path root = r.dir().resolve("files");
                     try (Stream<Path> s = Files.walk(root)) {
                         for (Path p : s.filter(Files::isRegularFile).sorted().toList()) {
-                            create(ws, next, root.relativize(p).toString().replace('\\', '/'), Files.readString(p));
+                            create(ws, next, root.relativize(p).toString().replace('\\', '/'), lf(Files.readString(p)));
                         }
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
@@ -43,25 +43,25 @@ public final class RecipeApplier {
                 }
                 case "create" -> {
                     try {
-                        create(ws, next, (String) op.get("path"), Files.readString(r.dir().resolve("files").resolve((String) op.get("source"))));
+                        create(ws, next, (String) op.get("path"), lf(Files.readString(r.dir().resolve("files").resolve((String) op.get("source")))));
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
                 }
                 case "edit", "append" -> {
                     String rel = (String) op.get("path");
-                    String text = next.containsKey(rel) ? next.get(rel) : ws.read(rel);
+                    String text = lf(next.containsKey(rel) ? next.get(rel) : ws.read(rel));
                     if (text == null) throw new IllegalStateException("op " + i + ": " + rel + " does not exist");
                     if (kind.equals("append")) {
                         next.put(rel, (text.endsWith("\n") ? text : text + "\n") + op.get("text"));
                     } else {
-                        String find = (String) op.get("find");
+                        String find = lf((String) op.get("find"));
                         int count = count(text, find);
                         if (count != 1) {
                             throw new IllegalStateException("op " + i + " (edit " + rel + "): anchor "
                                     + (count == 0 ? "not found" : "found " + count + " times") + ": " + find.strip().lines().findFirst().orElse(""));
                         }
-                        next.put(rel, text.replace(find, (String) op.get("replace")));
+                        next.put(rel, text.replace(find, lf((String) op.get("replace"))));
                     }
                 }
                 default -> throw new IllegalStateException("op " + i + ": unknown operation " + kind);
@@ -84,6 +84,11 @@ public final class RecipeApplier {
     private static void create(Workspace ws, Map<String, String> next, String rel, String content) {
         if (next.containsKey(rel) || ws.exists(rel)) throw new IllegalStateException(rel + " already exists; refusing to overwrite");
         next.put(rel, content);
+    }
+
+    /** Windows checkouts can turn line endings into CRLF; anchors are matched on LF text. */
+    static String lf(String s) {
+        return s == null ? null : s.replace("\r\n", "\n");
     }
 
     private static int count(String text, String find) {

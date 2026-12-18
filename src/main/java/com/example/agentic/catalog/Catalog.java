@@ -30,7 +30,7 @@ public class Catalog {
     public Catalog(@Value("${agentic.catalog:catalog}") String dir) throws IOException {
         Path root = Path.of(dir).toAbsolutePath();
         knowledge = YAML.readValue(root.resolve("knowledge.yaml").toFile(), Knowledge.class);
-        policyText = Files.readString(root.resolve("policy.yaml"));
+        policyText = Files.readString(root.resolve("policy.yaml")).replace("\r\n", "\n");
         policy = YAML.readTree(policyText);
         try (Stream<Path> s = Files.list(root.resolve("recipes"))) {
             for (Path d : s.filter(Files::isDirectory).toList()) {

@@ -1,0 +1,6 @@
+# Keep LF everywhere (recipe anchors are matched on LF text), CRLF only for Windows scripts.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.png binary
