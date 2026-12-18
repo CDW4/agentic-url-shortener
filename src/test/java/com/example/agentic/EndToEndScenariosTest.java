@@ -18,7 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
  * workspace (a git repository), audit.jsonl, report.md and metrics.json.
  */
 @Tag("e2e")
-@SpringBootTest(properties = "agentic.runs=${user.home}/.agentic-sdlc/runs")
+@SpringBootTest(properties = {"agentic.runs=${user.home}/.agentic-sdlc/runs", "agentic.warmup=false"})
 class EndToEndScenariosTest {
 
     static final long TIMEOUT = 30 * 60_000;

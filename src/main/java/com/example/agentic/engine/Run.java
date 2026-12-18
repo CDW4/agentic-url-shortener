@@ -51,6 +51,10 @@ public class Run {
     List<Map<String, Object>> questions = List.of();
     int generation;
     final java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
+    /** Stage workers still running, so a person's stop can interrupt them (and their Gradle builds). */
+    final java.util.Set<java.util.concurrent.Future<?>> workers = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** Failed attempts and rollbacks counted before the last continue; each continue gets a fresh budget. */
+    int budgetBase, rollbackBase;
     int executions, okExecutions, attempts, failedAttempts, retries, fallbacks, rollbacks, terminalRollbacks, replans;
     int approvalsRequested, approvalsDecided, approvalsReused;
 

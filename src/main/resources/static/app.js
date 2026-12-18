@@ -56,6 +56,7 @@ async function start() {
   const tr = document.getElementById('try'); if (tr) tr.hidden = true;
   booted = false; clearTimeout(timer);
   $('go').disabled = true;
+  if (R && R.status === 'running') { try { await api('/' + R.id + '/stop', {by: ME}); } catch (e) { /* already finished */ } }
   try { show(await api('', {text, mode: 'greenfield', faults})); }
   catch (e) { $('pstatus').textContent = e.message; $('pstatus').className = 'pill bad'; }
   finally { $('go').disabled = false; faults = []; }
@@ -68,6 +69,7 @@ async function send(path, body) {
 const answer = (qid, option) => send('/answers', {question: qid, option, by: ME});
 const decide = (node, approve) => send('/approvals/' + encodeURIComponent(node), {approve, by: ME});
 const resume = () => send('/resume', {by: ME});
+const stopRun = () => send('/stop', {by: ME});
 
 // ---------- rendering ----------
 function layout(order, nodes) {
@@ -147,9 +149,10 @@ function todo() {
   if (R.status === 'failed') {
     const rej = R.order.find(id => R.nodes[id].st === 'fail' && R.nodes[id].lab === 'rejected');
     const what = rej === 'release_readiness' ? `the v${esc(R.plan.version)} release` : rej ? esc(PR[rej.slice(5)] || nm(rej)) : '';
-    h += rej
-      ? `<div class="card stopped"><h3>You rejected: ${what}</h3><p>Nothing was released and the code is back at the last checkpoint. Resume to carry on from this step (your earlier approvals still count), or change the request and press Build it to start over.</p><div class="opts"><button class="primary" data-resume="1">Resume from this step</button></div></div>`
-      : `<div class="card stopped"><h3>Stopped safely</h3><p>${esc(R.msg)}</p><p>Change the request or pick an example, then press Build it to try again.</p></div>`;
+    const mine = !rej && /^Stopped by/.test(R.msg || '');
+    const head = rej ? `You rejected: ${what}` : mine ? 'You stopped the process' : 'Paused safely: a check did not pass';
+    const tech = rej || mine ? '' : `<details class="tech"><summary>Technical details</summary><p>${esc(R.msg)}</p></details>`;
+    h += `<div class="card stopped"><h3>${head}</h3><p>Nothing was released and the code is back at the last checkpoint. Continue from this step (your earlier approvals still count), or start over with the same request.</p>${tech}<div class="opts"><button class="primary" data-resume="1">Continue from this step</button><button data-restart="1">Start over</button></div></div>`;
   }
   return h;
 }
@@ -159,8 +162,9 @@ function render() {
   drawGraph();
   const td = todo(); if (td !== lastTodo) { $('todo').innerHTML = td; lastTodo = td; }
   const st = $('pstatus'), waiting = R ? Object.values(R.nodes).filter(n => n.st === 'wait').length : 0;
-  const [txt, cls] = !R ? ['Not started', ''] : R.status === 'done' ? [`Done · v${R.plan.version}`, 'good'] : R.status === 'failed' ? ['Stopped safely', 'bad'] : waiting ? ['Needs you', 'wait'] : ['Running', 'run'];
+  const [txt, cls] = !R ? ['Not started', ''] : R.status === 'done' ? [`Done · v${R.plan.version}`, 'good'] : R.status === 'failed' ? ['Paused', 'bad'] : waiting ? ['Needs you', 'wait'] : ['Running', 'run'];
   st.textContent = txt; st.className = 'pill ' + cls;
+  const sb = document.getElementById('pstop'); if (sb) sb.hidden = !(R && R.status === 'running');
   const items = $('todo').children.length;
   $('dcount').textContent = R && R.status === 'running' && waiting ? `${waiting} waiting` : '';
   document.querySelector('.decide').classList.toggle('active', !!items);
@@ -188,6 +192,8 @@ $('todo').addEventListener('click', e => {
   else if (b.dataset.ok) decide(b.dataset.ok, true);
   else if (b.dataset.no) decide(b.dataset.no, false);
   else if (b.dataset.resume) resume();
+  else if (b.dataset.restart) start();
 });
+const sbtn = document.getElementById('pstop'); if (sbtn) sbtn.addEventListener('click', () => R && stopRun());
 render();
 }

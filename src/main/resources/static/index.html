@@ -250,6 +250,12 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
   .deck-arrows{display:flex}
 }
 @media(prefers-reduced-motion:no-preference){#deck{scroll-behavior:smooth}}
+.p-bar .stop{font-size:13px;padding:2px 12px;border-radius:999px;border:1px solid var(--dusk);background:transparent;color:var(--ink);cursor:pointer}
+.p-bar .stop:hover{border-color:var(--red)}
+.p-bar .stop[hidden]{display:none}
+details.tech{margin:8px 0;font-size:13px;color:var(--dim)}
+details.tech summary{cursor:pointer}
+details.tech p{word-break:break-word}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -296,7 +302,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 <div class="wrap">
 <div class="pmain">
 <section class="panel" aria-labelledby="proc-t">
-<div class="p-bar"><span class="p-num">2</span><h2 class="p-title" id="proc-t">The engineering process</h2><span class="pill" id="pstatus" aria-live="polite">Not started</span></div>
+<div class="p-bar"><span class="p-num">2</span><h2 class="p-title" id="proc-t">The engineering process</h2><span class="pill" id="pstatus" aria-live="polite">Not started</span><button type="button" id="pstop" class="stop" hidden>Stop</button></div>
 <div class="p-body">
 <p class="mini">Each box is a lifecycle stage. Blue boxes are the changes the design stage planned.</p>
 <div class="graph scroll"><svg id="psvg" role="img" aria-label="Workflow graph of your run; each stage shows its state."></svg></div>

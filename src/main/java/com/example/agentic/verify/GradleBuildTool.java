@@ -93,6 +93,11 @@ public class GradleBuildTool implements BuildTool {
         }
     }
 
+    /** Downloads the generated app's libraries, starts Gradle and fills the build cache. */
+    public Result warm(Path project) {
+        return gradle(project, "test", "--tests", "*RandomCodeGeneratorTest", "spotbugsMain");
+    }
+
     /** $GRADLE if set, else this project's own wrapper (so only Java is needed), else gradle on the PATH. */
     static final String GRADLE = resolveGradle();
 
@@ -107,21 +112,32 @@ public class GradleBuildTool implements BuildTool {
     private static Result gradle(Path project, String... tasks) {
         List<String> cmd = new ArrayList<>(List.of(GRADLE));
         cmd.addAll(List.of(tasks));
-        cmd.addAll(List.of("--console=plain", "--warning-mode=none", "-q"));
+        cmd.addAll(List.of("--console=plain", "--warning-mode=none", "-q", "--build-cache"));
+        Path log = null;
+        Process p = null;
         try {
-            Process p = new ProcessBuilder(cmd).directory(project.toFile()).redirectErrorStream(true).start();
-            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            // Output goes to a file so waiting stays interruptible: a person's stop cancels the build.
+            log = Files.createTempFile("gradle-", ".log");
+            p = new ProcessBuilder(cmd).directory(project.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
             if (!p.waitFor(15, TimeUnit.MINUTES)) {
-                p.destroyForcibly();
+                kill(p);
                 return new Result(false, "gradle timed out");
             }
-            return new Result(p.exitValue() == 0, out);
+            return new Result(p.exitValue() == 0, Files.readString(log, StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new Unavailable("Gradle could not start: " + e.getMessage());
         } catch (InterruptedException e) {
+            if (p != null) kill(p);
             Thread.currentThread().interrupt();
-            return new Result(false, "interrupted");
+            return new Result(false, "stopped");
+        } finally {
+            if (log != null) try { Files.deleteIfExists(log); } catch (IOException ignored) { }
         }
+    }
+
+    private static void kill(Process p) {
+        p.descendants().forEach(ProcessHandle::destroyForcibly);
+        p.destroyForcibly();
     }
 
     private static int attr(String attrs, String name) {

@@ -113,7 +113,7 @@ class OrchestratorTest {
         v = Scenarios.approveUntilDone(o, run, 30_000);
         assertThat(v.get("status")).isEqualTo("done");
         assertThat(run.workspace().hasTag("v1.0.0")).isTrue();
-        assertThatThrownBy(() -> o.resume(run.id(), "pat")).hasMessageContaining("rejection");
+        assertThatThrownBy(() -> o.resume(run.id(), "pat")).hasMessageContaining("stopped");
     }
 
     @Test
@@ -144,6 +144,30 @@ class OrchestratorTest {
         assertThat(v.get("status")).isEqualTo("failed");
         assertThat(((Map<String, Object>) metric(v).get("rollbacks")).get("terminal")).isEqualTo(1);
         assertThat(run.workspace().exists("src/main/java/com/example/shortener/web/LinkController.java")).isFalse();
+    }
+
+    @Test
+    void afterAFailedCheckStopsTheRunAPersonCanContinueInsteadOfStartingOver() throws Exception {
+        Run run = o.start(BASIC, "greenfield", List.of("bad_change_twice"));
+        assertThat(Scenarios.approveUntilDone(o, run, 30_000).get("status")).isEqualTo("failed");
+        assertThat(o.view(o.resume(run.id(), "pat")).get("status")).isEqualTo("running");
+        Map<String, Object> v = Scenarios.approveUntilDone(o, run, 30_000);
+        assertThat(v.get("status")).isEqualTo("done");
+        assertThat(run.workspace().hasTag("v1.0.0")).isTrue();
+    }
+
+    @Test
+    void aPersonCanStopARunningProcessAndContinueIt() throws Exception {
+        Run run = o.start(BASIC, "greenfield", List.of());
+        Scenarios.waitFor(o, run, x -> !((Map<?, ?>) x.get("waiting")).isEmpty(), 5_000);
+        assertThatThrownBy(() -> o.stop(run.id(), "agent")).hasMessageContaining("named person");
+        Map<String, Object> v = o.view(o.stop(run.id(), "pat"));
+        assertThat(v.get("status")).isEqualTo("failed");
+        assertThat((Map<?, ?>) v.get("waiting")).isEmpty();
+        assertThatThrownBy(() -> o.stop(run.id(), "pat")).hasMessageContaining("running");
+        o.resume(run.id(), "pat");
+        v = Scenarios.approveUntilDone(o, run, 30_000);
+        assertThat(v.get("status")).isEqualTo("done");
     }
 
     @Test

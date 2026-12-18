@@ -19,7 +19,7 @@ cd agentic-url-shortener
 1. Open http://localhost:8080.
 2. Click **Basic**, then **Build it**.
 3. Click **Approve** on each step it asks about (about a minute; it really builds and tests the app).
-   Click **Reject** instead and it rolls back and stops safely; **Resume from this step** carries on.
+   Click **Reject** instead and it rolls back and pauses safely. **Stop** pauses a run at any time. A paused run always offers **Continue from this step** or **Start over**.
 4. It opens **Try your app**: shorten a link and click it.
 
 Try **Something breaks** to watch it retry, fall back and roll back.
@@ -54,7 +54,7 @@ An orchestrator runs the stages as a dependency graph. A stage starts when its d
 are done, any required approval is given and the error budget allows it (at most 3 run at
 once); it finishes only if its check passes (compiles, tests and coverage, no blocking
 findings, compatible API). Each change is a git commit; the last good point is a git tag.
-Risky changes wait for a named person; a rejection rolls back and stops safely, and **Resume**
+Risky changes wait for a named person; a rejection or a failed check rolls back and pauses safely, and **Continue**
 carries on from that step. Every step goes to a tamper-evident audit log.
 
 **Components.** The controller receives, the orchestrator decides, the agents do the work,

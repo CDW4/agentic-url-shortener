@@ -56,6 +56,11 @@ public class RunController {
         return orchestrator.view(orchestrator.decide(id, node, req.approve(), req.by()));
     }
 
+    @PostMapping("/{id}/stop")
+    public Map<String, Object> stop(@PathVariable String id, @RequestBody ResumeRequest req) {
+        return orchestrator.view(orchestrator.stop(id, req.by()));
+    }
+
     @PostMapping("/{id}/resume")
     public Map<String, Object> resume(@PathVariable String id, @RequestBody ResumeRequest req) {
         return orchestrator.view(orchestrator.resume(id, req.by()));

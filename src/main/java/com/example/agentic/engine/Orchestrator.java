@@ -136,8 +136,8 @@ public class Orchestrator {
     void tick(Run run) {
         synchronized (run) {
             if (run.status != Run.Status.RUNNING) return;
-            if (run.failedAttempts > policy.errorBudget()) {
-                safeStop(run, "Error budget exhausted (" + run.failedAttempts + " failed attempts).");
+            if (run.failedAttempts - run.budgetBase > policy.errorBudget()) {
+                safeStop(run, "Error budget exhausted (" + (run.failedAttempts - run.budgetBase) + " failed attempts).");
                 return;
             }
             long running = run.nodes.values().stream().filter(n -> n.state == State.RUNNING).count();
@@ -181,14 +181,22 @@ public class Orchestrator {
         run.attempts++;
         int gen = run.generation;
         run.audit.add("orchestrator", "node_started", n.id, "agent=" + agent.name() + " attempt=" + n.attempts);
+        if (n.id.equals("integrate")) {
+            run.say = "Integrate: compiling the whole project with Gradle. The first build on a computer also downloads its libraries, so it can take a few minutes.";
+        }
         run.inFlight.incrementAndGet();
-        pool.submit(() -> {
+        @SuppressWarnings("unchecked")
+        java.util.concurrent.FutureTask<Void>[] self = new java.util.concurrent.FutureTask[1];
+        self[0] = new java.util.concurrent.FutureTask<>(() -> {
             try {
                 execute(run, n, agent, gen);
             } finally {
                 run.inFlight.decrementAndGet();
+                run.workers.remove(self[0]);
             }
-        });
+        }, null);
+        run.workers.add(self[0]);
+        pool.execute(self[0]);
     }
 
     private void execute(Run run, Node n, Agent agent, int gen) {
@@ -340,10 +348,10 @@ public class Orchestrator {
         run.workspace.resetTo("pre_implementation");
         List<Node> downstream = run.nodes.values().stream()
                 .filter(x -> x.isImpl() || x.id.equals("integrate") || VERIFY.contains(x.id) || x.id.equals("docs") || x.id.equals("release_readiness")).toList();
-        if (run.rollbacks < policy.maxRollbacks()) {
+        if (run.rollbacks - run.rollbackBase < policy.maxRollbacks()) {
             run.rollbacks++;
             run.incidents.add(new Run.Incident("rollback", "rollback and redo", System.nanoTime(), null));
-            run.audit.add("orchestrator", "rollback", "", "to=pre_implementation cycle=" + run.rollbacks + " of " + policy.maxRollbacks() + "; " + reason);
+            run.audit.add("orchestrator", "rollback", "", "to=pre_implementation cycle=" + (run.rollbacks - run.rollbackBase) + " of " + policy.maxRollbacks() + "; " + reason);
             for (Node x : downstream) {
                 x.state = State.IDLE;
                 x.label = "";
@@ -455,42 +463,64 @@ public class Orchestrator {
         return run;
     }
 
+    /** A person stops a running process. Running builds are cancelled; nothing is released. */
+    public Run stop(String runId, String by) {
+        Run run = get(runId);
+        requireHuman(by);
+        synchronized (run) {
+            if (run.status != Run.Status.RUNNING) throw new IllegalArgumentException("Only a running process can be stopped");
+            run.audit.add("human", "run_stopped", "", "stopped by " + by);
+            for (Node x : run.nodes.values()) if (x.state == State.WAITING) { x.state = State.IDLE; x.label = ""; }
+            safeStop(run, "Stopped by " + by + ".");
+        }
+        run.workers.forEach(f -> f.cancel(true));
+        return run;
+    }
+
     /**
-     * After a person rejected a step, carry on from that step instead of starting over: the code
-     * is already back at the checkpoint, so the changes are redone and the rejected step asks
-     * again. Approvals given earlier still hold, because the plan has not changed.
+     * Carry on after any stop (a rejection, a person's stop or a failed check) instead of starting
+     * over: the code goes back to the checkpoint, the changes are redone and anything that needs a
+     * person asks again. Approvals given earlier still hold because the plan has not changed, and
+     * the run gets a fresh error budget and rollback allowance.
      */
     public Run resume(String runId, String by) {
         Run run = get(runId);
         requireHuman(by);
-        // Stages that were running in parallel when the person rejected may still be writing to the
-        // workspace. Let them finish (their results are discarded), then undo anything they wrote.
+        synchronized (run) {
+            if (run.status != Run.Status.FAILED) throw new IllegalArgumentException("Only a stopped run can be continued");
+        }
+        // Stages still running when the run stopped may be writing to the workspace. Cancel them, let
+        // them finish (their results are discarded), then undo anything they wrote.
+        run.workers.forEach(f -> f.cancel(true));
         long deadline = System.nanoTime() + 60_000_000_000L;
         while (run.inFlight.get() > 0 && System.nanoTime() < deadline) {
             try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
         }
-        if (run.inFlight.get() > 0) throw new IllegalArgumentException("Stages are still finishing; try resume again in a moment");
+        if (run.inFlight.get() > 0) throw new IllegalArgumentException("Stages are still finishing; try again in a moment");
         synchronized (run) {
-            Node rejected = run.nodes.values().stream()
-                    .filter(x -> x.state == State.FAILED && "rejected".equals(x.label)).findFirst().orElse(null);
-            if (run.status != Run.Status.FAILED || rejected == null) {
-                throw new IllegalArgumentException("Only a run stopped by a rejection can be resumed");
-            }
-            if (run.workspace.hasTag("pre_implementation")) run.workspace.resetTo("pre_implementation");
-            run.generation++;
-            run.status = Run.Status.RUNNING;
-            run.message = "";
-            run.endedNanos = null;
+            if (run.status != Run.Status.FAILED) throw new IllegalArgumentException("Only a stopped run can be continued");
+            Node from = run.nodes.values().stream().filter(x -> x.state == State.FAILED || x.state == State.STALE).findFirst().orElse(null);
+            boolean checkpoint = run.workspace.hasTag("pre_implementation");
+            if (checkpoint) run.workspace.resetTo("pre_implementation");
             for (Node x : run.nodes.values()) {
-                if (x == rejected || x.isImpl() || x.id.equals("integrate") || VERIFY.contains(x.id) || x.id.equals("docs") || x.id.equals("release_readiness")) {
+                boolean downstream = x.isImpl() || x.id.equals("integrate") || VERIFY.contains(x.id) || x.id.equals("docs") || x.id.equals("release_readiness");
+                if (x.state != State.DONE || (checkpoint && downstream)) {
                     x.state = State.IDLE;
                     x.label = "";
                     run.outputs.remove(x.id);
                 }
             }
+            run.generation++;
+            run.status = Run.Status.RUNNING;
+            run.message = "";
+            run.endedNanos = null;
+            run.budgetBase = run.failedAttempts;
+            run.rollbackBase = run.rollbacks;
             run.consumedApprovals.clear();
-            run.say = "Resumed by " + by + ". Asking again at " + name(rejected.id) + ".";
-            run.audit.add("human", "run_resumed", rejected.id, "resumed by " + by + " after a rejection; plan " + run.plan.hash() + " unchanged");
+            String step = from == null ? "the checkpoint" : name(from.id);
+            run.say = "Continued by " + by + " from " + step + ".";
+            run.audit.add("human", "run_resumed", from == null ? "" : from.id, "continued by " + by
+                    + (run.plan == null ? "" : "; plan " + run.plan.hash() + " unchanged"));
         }
         tick(run);
         return run;
