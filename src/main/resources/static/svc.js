@@ -10,7 +10,7 @@ function boot(r) {
   $('t-exp').hidden = $('t-clock').hidden = !c.has('link_expiration');
   $('t-ver').textContent = 'v' + r.plan.version;
   const f = [...new Set(r.spec.recipes.map(x => Object.keys(NAMES).find(k => x === k || x.startsWith(k.split('_')[0] + '_')) || x))];
-  $('t-feats').innerHTML = f.map(k => `<span>${esc(NAMES[k] || k.replace(/_/g, ' '))}</span>`).join('');
+  $('t-feats').textContent = 'Built: ' + f.map(k => NAMES[k] || k.replace(/_/g, ' ')).join(' · ');
   $('t-err').textContent = '';
   $('try').hidden = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;

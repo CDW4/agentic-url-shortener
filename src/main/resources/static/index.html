@@ -175,34 +175,88 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 .r-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--dusk);color:var(--ink);background:none;font:600 15px Inter,system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .r-btn.primary{background:var(--rose);border-color:var(--rose);color:#1a0f1f}
 .ready small{color:var(--dim);font-size:13px}
+
+/* top sections: same card language as the app, links and analytics sections */
+.hero{background:radial-gradient(1200px 400px at 10% -10%,rgba(255,143,163,.16),transparent 60%),var(--bg)}
+.eyebrow{display:inline-block;font-size:13px;letter-spacing:.04em;color:var(--rose);border:1px solid rgba(255,143,163,.4);border-radius:999px;padding:3px 12px;margin:0 0 14px}
+.hero .lead{max-width:760px}
+.steps{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:20px 0 0}
+.steps li{display:flex;align-items:center;gap:8px;font-size:15px;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 14px 6px 6px}
+.steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ok);color:var(--ink);font-size:13px}
+.pg{gap:24px}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+.panel,.panel.pform{display:block;gap:0}
+.p-bar{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#140b18;border-bottom:1px solid var(--line)}
+.p-num{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--rose);color:#1a0f1f;font-weight:700;font-size:14px}
+.p-title{font:600 17px/1.2 Inter,system-ui,sans-serif;margin:0}
+.p-body{display:grid;gap:12px;padding:16px 18px 18px}
+.pform .p-body{gap:8px}
+.pform label{margin-top:0}
+.mini{margin:0;font-size:14px;color:var(--dim)}
+.pill{margin-left:auto;font-size:13px;color:var(--dim);border:1px solid var(--dusk);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.pill:empty{display:none}
+.pill.run{color:var(--ink);border-color:var(--rose)}
+.pill.wait{color:#1a0f1f;background:#fff;border-color:#fff;font-weight:600}
+.pill.good{color:#1a0f1f;background:var(--rose);border-color:var(--rose);font-weight:600}
+.pill.bad{color:var(--ink);background:rgba(255,107,107,.25);border-color:var(--red)}
+.decide.active{border-color:#fff;box-shadow:0 0 0 1px #fff,0 18px 50px rgba(0,0,0,.3)}
+.decide .card{border-style:solid;border-color:var(--line)}
+.decide.active .card{border-color:#fff}
+.card.stopped{border-color:var(--red)!important}
+.key .k-chg::before{border-color:#8fd3ff}
+.chips button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#1a0f1f;font-weight:600}
+.chips button:hover{border-color:var(--rose);color:var(--ink)}
+.ab-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.app-bar .built{border:0;padding:0;color:var(--dim);font-size:13px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band">
+<header class="band hero">
 <div class="wrap">
+<p class="eyebrow">Agentic SDLC prototype · Java 21 · Spring Boot</p>
 <h1>Agentic Software Engineering System: URL Shortener</h1>
-<p class="lead">Starting from an empty project, describe the URL shortener you want. It asks when it needs a decision, then builds it for you to try.</p>
+<p class="lead">Describe the URL shortener you want. Agents plan, build, test and check it. You make the decisions. Then you try the app it built.</p>
+<ol class="steps">
+<li><b>1</b>Describe it</li>
+<li><b>2</b>Watch the process</li>
+<li><b>3</b>Make the decisions</li>
+<li><b>4</b>Try your app</li>
+</ol>
 </div>
 </header>
 
 <section class="band alt" id="play-area">
 <div class="wrap pg">
-<form id="form" class="pform" autocomplete="off">
+<form id="form" class="panel pform" autocomplete="off">
+<div class="p-bar"><span class="p-num">1</span><h2 class="p-title">Your request</h2></div>
+<div class="p-body">
 <label for="req">What app do you want to make?</label>
 <textarea id="req" rows="5">Build a URL shortener that can handle lots of traffic, has good analytics, and is secure.</textarea>
+<p class="mini">Or start from an example:</p>
 <div class="chips" id="chips" aria-label="Examples"></div>
-
 <button type="submit" id="go" class="primary">Build it</button>
-
+</div>
 </form>
 
 <div class="pmain">
-<div class="status" id="pstatus" aria-live="polite">Press Build it.</div>
+<section class="panel" aria-labelledby="proc-t">
+<div class="p-bar"><span class="p-num">2</span><h2 class="p-title" id="proc-t">The engineering process</h2><span class="pill" id="pstatus" aria-live="polite">Not started</span></div>
+<div class="p-body">
+<p class="mini">Each box is a lifecycle stage. Blue boxes are the changes the design stage planned.</p>
 <div class="graph scroll"><svg id="psvg" role="img" aria-label="Workflow graph of your run; each stage shows its state."></svg></div>
-<div class="key"><span class="k-ok">done</span><span class="k-run">running</span><span class="k-wait">waiting for input</span><span class="k-fail">failed</span><span class="k-stale">invalidated or rolled back</span><span>not started</span></div>
-<div id="todo"></div>
+<div class="key"><span class="k-ok">done</span><span class="k-run">running</span><span class="k-wait">needs you</span><span class="k-fail">failed</span><span class="k-stale">rolled back</span><span class="k-chg">planned change</span><span>not started</span></div>
 <div class="say" id="say"></div>
+</div>
+</section>
+
+<section class="panel decide" aria-labelledby="dec-t">
+<div class="p-bar"><span class="p-num">3</span><h2 class="p-title" id="dec-t">Your decisions</h2><span class="pill" id="dcount"></span></div>
+<div class="p-body">
+<div id="todo"></div>
+<p class="mini" id="todo-empty">Questions and approvals appear here when the process needs a person.</p>
+</div>
+</section>
 </div>
 </div>
 </section>
@@ -211,7 +265,7 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 <section class="band app-band">
 <div class="wrap">
 <div class="app">
-<div class="app-bar"><b>go.example</b><span id="t-ver"></span></div>
+<div class="app-bar"><b>go.example</b><div class="ab-r"><span class="built" id="t-feats"></span><span class="ver" id="t-ver"></span></div></div>
 <div class="app-body">
 <h2>Your app is ready. Try it.</h2>
 <p class="hint">1. Paste any link and press Shorten. 2. Click your new short link to see it work.</p>
@@ -225,7 +279,6 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 <p class="err" id="t-err"></p>
 <div class="ready" id="t-ready" hidden></div>
 </form>
-<div class="feats" id="t-feats"></div>
 </div>
 </div>
 </div>

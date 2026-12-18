@@ -27,6 +27,7 @@ public class RunController {
     public record StartRequest(String text, String mode, List<String> faults) {}
     public record AnswerRequest(String question, String option, String by) {}
     public record DecisionRequest(boolean approve, String by) {}
+    public record ResumeRequest(String by) {}
 
     private final Orchestrator orchestrator;
 
@@ -53,6 +54,11 @@ public class RunController {
     @PostMapping("/{id}/approvals/{node}")
     public Map<String, Object> decide(@PathVariable String id, @PathVariable String node, @RequestBody DecisionRequest req) {
         return orchestrator.view(orchestrator.decide(id, node, req.approve(), req.by()));
+    }
+
+    @PostMapping("/{id}/resume")
+    public Map<String, Object> resume(@PathVariable String id, @RequestBody ResumeRequest req) {
+        return orchestrator.view(orchestrator.resume(id, req.by()));
     }
 
     @GetMapping("/{id}/audit")

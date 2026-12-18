@@ -57,7 +57,7 @@ async function start() {
   booted = false; clearTimeout(timer);
   $('go').disabled = true;
   try { show(await api('', {text, mode: 'greenfield', faults})); }
-  catch (e) { $('pstatus').textContent = e.message; $('pstatus').className = 'status bad'; }
+  catch (e) { $('pstatus').textContent = e.message; $('pstatus').className = 'pill bad'; }
   finally { $('go').disabled = false; faults = []; }
   document.getElementById('play-area').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
 }
@@ -67,6 +67,7 @@ async function send(path, body) {
 }
 const answer = (qid, option) => send('/answers', {question: qid, option, by: ME});
 const decide = (node, approve) => send('/approvals/' + encodeURIComponent(node), {approve, by: ME});
+const resume = () => send('/resume', {by: ME});
 
 // ---------- rendering ----------
 function layout(order, nodes) {
@@ -111,7 +112,7 @@ function drawGraph() {
   for (const v of R.order) {
     const n = R.nodes[v], S = STY[n.st], p = L.pos[v], cx = p.x + L.W / 2, lab = n.lab;
     out += `<g class="n-${n.st}" opacity="${S.o || 1}"><title>${esc(nm(v) + (lab ? ': ' + lab : ''))}</title>` +
-      `<rect x="${p.x}" y="${p.y}" width="${L.W}" height="${L.H}" rx="10" fill="${S.f}" stroke="${S.s}" stroke-width="${n.st === 'run' || n.st === 'fail' ? 2.5 : 1.5}" stroke-dasharray="${S.d}"/>` +
+      `<rect x="${p.x}" y="${p.y}" width="${L.W}" height="${L.H}" rx="10" fill="${S.f}" stroke="${v.startsWith('impl:') && (n.st === 'idle' || n.st === 'ok') ? '#8fd3ff' : S.s}" stroke-width="${n.st === 'run' || n.st === 'fail' ? 2.5 : 1.5}" stroke-dasharray="${S.d}"/>` +
       `<text x="${cx}" y="${p.y + (lab ? 20 : 29)}" text-anchor="middle" font-size="13" font-weight="600" fill="${S.t}">${esc(nm(v))}</text>` +
       (lab ? `<text x="${cx}" y="${p.y + 37}" text-anchor="middle" font-size="11.5" fill="${n.st === 'fail' ? '#ff9b9b' : n.st === 'run' ? '#ff8fa3' : '#c9bdd6'}">${esc(lab)}</text>` : '') + '</g>';
   }
@@ -143,6 +144,13 @@ function todo() {
     const text = rel ? `All checks passed${inc ? `, after fixing ${inc} problem${inc > 1 ? 's' : ''} on its own` : ''}.` : `This step ${esc(why(reasons(n)))}. Go ahead?`;
     h += `<div class="card"><h3>${title}</h3><p>${text}</p><div class="opts"><button class="primary" data-ok="${esc(id)}">${rel ? 'Approve release' : 'Approve'}</button><button data-no="${esc(id)}">${rel ? 'Reject release' : 'Reject'}</button></div>${R.err?.['a:' + id] ? `<div class="err">${esc(R.err['a:' + id])}</div>` : ''}</div>`;
   }
+  if (R.status === 'failed') {
+    const rej = R.order.find(id => R.nodes[id].st === 'fail' && R.nodes[id].lab === 'rejected');
+    const what = rej === 'release_readiness' ? `the v${esc(R.plan.version)} release` : rej ? esc(PR[rej.slice(5)] || nm(rej)) : '';
+    h += rej
+      ? `<div class="card stopped"><h3>You rejected: ${what}</h3><p>Nothing was released and the code is back at the last checkpoint. Resume to carry on from this step (your earlier approvals still count), or change the request and press Build it to start over.</p><div class="opts"><button class="primary" data-resume="1">Resume from this step</button></div></div>`
+      : `<div class="card stopped"><h3>Stopped safely</h3><p>${esc(R.msg)}</p><p>Change the request or pick an example, then press Build it to try again.</p></div>`;
+  }
   return h;
 }
 
@@ -150,31 +158,36 @@ let lastTodo = '';
 function render() {
   drawGraph();
   const td = todo(); if (td !== lastTodo) { $('todo').innerHTML = td; lastTodo = td; }
-  const st = $('pstatus');
-  if (!R) { st.textContent = 'Press Build it.'; st.className = 'status'; }
-  else if (R.status === 'done') { st.textContent = `Done. Try it below.`; st.className = 'status good'; }
-  else if (R.status === 'failed') { st.textContent = 'Stopped: ' + R.msg; st.className = 'status bad'; }
-  else if (Object.values(R.nodes).some(n => n.st === 'wait')) { st.textContent = 'Waiting for input.'; st.className = 'status'; }
-  else { st.textContent = 'Running'; st.className = 'status'; }
+  const st = $('pstatus'), waiting = R ? Object.values(R.nodes).filter(n => n.st === 'wait').length : 0;
+  const [txt, cls] = !R ? ['Not started', ''] : R.status === 'done' ? [`Done · v${R.plan.version}`, 'good'] : R.status === 'failed' ? ['Stopped safely', 'bad'] : waiting ? ['Needs you', 'wait'] : ['Running', 'run'];
+  st.textContent = txt; st.className = 'pill ' + cls;
+  const items = $('todo').children.length;
+  $('dcount').textContent = R && R.status === 'running' && waiting ? `${waiting} waiting` : '';
+  document.querySelector('.decide').classList.toggle('active', !!items);
+  $('todo-empty').hidden = !!items;
+  $('todo-empty').textContent = !R ? 'Questions and approvals appear here when the process needs a person.' : R.status === 'done' ? 'All decisions made. Your app is ready below.' : 'Nothing needs you right now. The agents are working.';
   $('say').textContent = R && R.say ? R.say : '';
 
 }
 
 
 // ---------- wiring ----------
-$('chips').innerHTML = EXAMPLES.map((e, i) => `<button type="button" data-ex="${i}">${esc(e[0])}</button>`).join('');
+$('chips').innerHTML = EXAMPLES.map((e, i) => `<button type="button" data-ex="${i}" aria-pressed="false">${esc(e[0])}</button>`).join('');
 $('chips').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const ex = EXAMPLES[+b.dataset.ex];
+  [...$('chips').children].forEach(x => x.setAttribute('aria-pressed', x === b));
   $('req').value = ex[1]; faults = ex[2];
 });
 $('req').addEventListener('input', () => { faults = []; });
+$('req').addEventListener('input', () => [...$('chips').children].forEach(x => x.setAttribute('aria-pressed', false)));
 $('form').addEventListener('submit', e => { e.preventDefault(); start(); });
 $('todo').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !R) return;
   if (b.dataset.q) answer(b.dataset.q, b.dataset.v);
   else if (b.dataset.ok) decide(b.dataset.ok, true);
   else if (b.dataset.no) decide(b.dataset.no, false);
+  else if (b.dataset.resume) resume();
 });
 render();
 }

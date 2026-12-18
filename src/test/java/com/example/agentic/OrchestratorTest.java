@@ -94,6 +94,28 @@ class OrchestratorTest {
     }
 
     @Test
+    void aRejectedRunCanResumeFromTheRejectedStepWithoutStartingOver() throws Exception {
+        Run run = o.start(BASIC, "greenfield", List.of());
+        Map<String, Object> v = Scenarios.waitFor(o, run, x -> !((Map<?, ?>) x.get("waiting")).isEmpty(), 5_000);
+        String first = ((Map<String, Object>) v.get("waiting")).keySet().iterator().next();
+        o.decide(run.id(), first, true, "pat");
+        v = Scenarios.waitFor(o, run, x -> ((Map<?, ?>) x.get("waiting")).keySet().stream().anyMatch(k -> !k.equals(first)), 5_000);
+        String second = ((Map<String, Object>) v.get("waiting")).keySet().stream().filter(k -> !k.equals(first)).findFirst().orElseThrow();
+        assertThat(o.view(o.decide(run.id(), second, false, "pat")).get("status")).isEqualTo("failed");
+        assertThatThrownBy(() -> o.resume(run.id(), "agent")).hasMessageContaining("named person");
+
+        v = o.view(o.resume(run.id(), "pat"));
+        assertThat(v.get("status")).isEqualTo("running");
+        v = Scenarios.waitFor(o, run, x -> ((Map<?, ?>) x.get("waiting")).containsKey(second), 5_000);
+        assertThat(((Map<?, ?>) v.get("waiting")).containsKey(first)).as("earlier approval still holds").isFalse();
+
+        v = Scenarios.approveUntilDone(o, run, 30_000);
+        assertThat(v.get("status")).isEqualTo("done");
+        assertThat(run.workspace().hasTag("v1.0.0")).isTrue();
+        assertThatThrownBy(() -> o.resume(run.id(), "pat")).hasMessageContaining("rejection");
+    }
+
+    @Test
     void transientErrorIsRetriedAndUnavailableToolFallsBack() throws Exception {
         Run run = o.start(BASIC, "greenfield", List.of("transient", "unavailable"));
         Map<String, Object> v = Scenarios.approveUntilDone(o, run, 30_000);

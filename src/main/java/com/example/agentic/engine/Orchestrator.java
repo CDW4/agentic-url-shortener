@@ -448,6 +448,39 @@ public class Orchestrator {
         return run;
     }
 
+    /**
+     * After a person rejected a step, carry on from that step instead of starting over: the code
+     * is already back at the checkpoint, so the changes are redone and the rejected step asks
+     * again. Approvals given earlier still hold, because the plan has not changed.
+     */
+    public Run resume(String runId, String by) {
+        Run run = get(runId);
+        requireHuman(by);
+        synchronized (run) {
+            Node rejected = run.nodes.values().stream()
+                    .filter(x -> x.state == State.FAILED && "rejected".equals(x.label)).findFirst().orElse(null);
+            if (run.status != Run.Status.FAILED || rejected == null) {
+                throw new IllegalArgumentException("Only a run stopped by a rejection can be resumed");
+            }
+            run.generation++;
+            run.status = Run.Status.RUNNING;
+            run.message = "";
+            run.endedNanos = null;
+            for (Node x : run.nodes.values()) {
+                if (x == rejected || x.isImpl() || x.id.equals("integrate") || VERIFY.contains(x.id) || x.id.equals("docs") || x.id.equals("release_readiness")) {
+                    x.state = State.IDLE;
+                    x.label = "";
+                    run.outputs.remove(x.id);
+                }
+            }
+            run.consumedApprovals.clear();
+            run.say = "Resumed by " + by + ". Asking again at " + name(rejected.id) + ".";
+            run.audit.add("human", "run_resumed", rejected.id, "resumed by " + by + " after a rejection; plan " + run.plan.hash() + " unchanged");
+        }
+        tick(run);
+        return run;
+    }
+
     private void requireHuman(String by) {
         if (!policy.isValidApprover(by)) throw new IllegalArgumentException("Answers and approvals need a named person.");
     }
