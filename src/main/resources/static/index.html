@@ -208,26 +208,77 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 .chips button:hover{border-color:var(--rose);color:var(--ink)}
 .ab-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .app-bar .built{border:0;padding:0;color:var(--dim);font-size:13px}
+
+/* layout: a top bar with section tabs; on desktop the sections slide left and right */
+.topbar{display:flex;align-items:center;gap:18px;padding:10px max(3vw,16px);background:#140b18;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{flex:none;color:var(--ink);text-decoration:none;font:600 16px Inter,system-ui,sans-serif;white-space:nowrap}
+.brand span{color:var(--rose)}
+.tabs-nav{display:flex;gap:4px;flex-wrap:nowrap;margin:0;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;align-items:center}
+.ready[hidden]{display:none}
+.tabs-nav::-webkit-scrollbar{display:none}
+.tabs-nav a{position:relative;flex:none;color:var(--dim);text-decoration:none;font-size:15px;padding:8px 14px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.tabs-nav a:hover{color:var(--ink);border-color:var(--line)}
+.tabs-nav a[aria-current=true]{color:#1a0f1f;background:var(--rose);font-weight:600}
+.tabs-nav a[aria-disabled=true]{opacity:.45;cursor:not-allowed}
+.tabs-nav a[aria-disabled=true]:hover{border-color:transparent;color:var(--dim)}
+.tabs-nav a[data-badge]::after{content:attr(data-badge);position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#fff;color:#1a0f1f;font:700 11px/18px Inter,sans-serif;text-align:center}
+.deck-arrows{display:none;gap:6px;flex:none}
+.deck-arrows button{width:38px;height:38px;min-height:38px;padding:0;border-radius:50%;font-size:22px;line-height:1;display:grid;place-items:center}
+.deck-arrows button:disabled{opacity:.3;cursor:default}
+.intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:clamp(24px,4vw,56px);align-items:center}
+.intro h1{margin-bottom:12px}
+.how{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px;max-width:620px}
+.how li{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:var(--dim)}
+.how strong{color:var(--ink);font-weight:600}
+.how b{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--bg2);border:1px solid var(--dusk);color:var(--ink);font-size:13px}
+.pmain{max-width:1240px}
+.app-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px;align-items:start}
+.app-grid .app{max-width:none}
+.links-card h2{margin-bottom:12px}
+@media(max-width:1100px){.app-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.intro{grid-template-columns:minmax(0,1fr)}.brand span{display:none}}
+@media(min-width:900px) and (min-height:600px){
+  html,body{height:100%;overflow:hidden}
+  body{display:flex;flex-direction:column}
+  .topbar{position:static}
+  #deck{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+  #deck::-webkit-scrollbar{display:none}
+  #try{display:contents}
+  #try[hidden]{display:none}
+  .slide{flex:0 0 100%;width:100%;height:100%;overflow-y:auto;scroll-snap-align:start;scroll-snap-stop:always;padding-block:clamp(20px,3vh,40px)}
+  #intro>.wrap{min-height:100%;align-content:center}
+  .deck-arrows{display:flex}
+}
+@media(prefers-reduced-motion:no-preference){#deck{scroll-behavior:smooth}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header class="band hero">
-<div class="wrap">
+<header class="topbar">
+<a class="brand" href="#intro">Agentic SDLC <span>URL Shortener</span></a>
+<nav class="tabs-nav" id="steps" aria-label="Sections">
+<a href="#intro">Describe it</a>
+<a href="#play-area">Process &amp; decisions</a>
+<a href="#app-slide" aria-disabled="true" title="Build your app first">Try your app</a>
+<a href="#stats-slide" aria-disabled="true" title="Build your app first">Analytics</a>
+</nav>
+<div class="deck-arrows"><button type="button" id="d-prev" aria-label="Previous section">&#8249;</button><button type="button" id="d-next" aria-label="Next section">&#8250;</button></div>
+</header>
+
+<main id="deck">
+<section class="slide band hero" id="intro">
+<div class="wrap intro">
+<div class="intro-text">
 <p class="eyebrow">Agentic SDLC prototype · Java 17+ · Spring Boot</p>
 <h1>Agentic Software Engineering System: URL Shortener</h1>
 <p class="lead">Describe the URL shortener you want. Agents plan, build, test and check it. You make the decisions. Then you try the app it built.</p>
-<ol class="steps">
-<li><b>1</b>Describe it</li>
-<li><b>2</b>Watch the process</li>
-<li><b>3</b>Make the decisions</li>
-<li><b>4</b>Try your app</li>
+<ol class="how">
+<li><b>1</b><span><strong>Describe it.</strong> Say what you want in plain English, or pick an example.</span></li>
+<li><b>2</b><span><strong>Watch the process.</strong> Agents plan the changes, build them, then run real tests, a security scan and an API check.</span></li>
+<li><b>3</b><span><strong>Make the decisions.</strong> Answer questions and approve or reject the risky steps.</span></li>
+<li><b>4</b><span><strong>Try your app.</strong> Shorten a link, click it, and see the analytics.</span></li>
 </ol>
 </div>
-</header>
-
-<section class="band alt" id="play-area">
-<div class="wrap pg">
 <form id="form" class="panel pform" autocomplete="off">
 <div class="p-bar"><span class="p-num">1</span><h2 class="p-title">Your request</h2></div>
 <div class="p-body">
@@ -238,7 +289,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 <button type="submit" id="go" class="primary">Build it</button>
 </div>
 </form>
+</div>
+</section>
 
+<section class="slide band alt" id="play-area">
+<div class="wrap">
 <div class="pmain">
 <section class="panel" aria-labelledby="proc-t">
 <div class="p-bar"><span class="p-num">2</span><h2 class="p-title" id="proc-t">The engineering process</h2><span class="pill" id="pstatus" aria-live="polite">Not started</span></div>
@@ -262,8 +317,8 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 </section>
 
 <div id="try" hidden>
-<section class="band app-band">
-<div class="wrap">
+<section class="slide band app-band" id="app-slide">
+<div class="wrap app-grid">
 <div class="app">
 <div class="app-bar"><b>go.example</b><div class="ab-r"><span class="built" id="t-feats"></span><span class="ver" id="t-ver"></span></div></div>
 <div class="app-body">
@@ -281,16 +336,14 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 </form>
 </div>
 </div>
-</div>
-</section>
-<section class="band links-band">
-<div class="wrap">
+<div class="links-card">
 <h2>Your links</h2>
-<div id="t-links"><p class="empty">No links yet. Shorten one above.</p></div>
+<div id="t-links"><p class="empty">No links yet. Shorten one and it shows up here.</p></div>
 <p class="note">Clicking a short link opens the real page in a new tab and counts the click. <button type="button" id="t-clock" hidden>Skip ahead 1 hour</button></p>
 </div>
+</div>
 </section>
-<section class="band stats-band">
+<section class="slide band stats-band" id="stats-slide">
 <div class="wrap">
 <h2>Analytics</h2>
 <div class="kpis" id="t-kpis"></div>
@@ -298,10 +351,9 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--dim);min-height:32px}
 </div>
 </section>
 </div>
-
-
-
+</main>
 <script src="app.js"></script>
 <script src="svc.js"></script>
+<script src="deck.js"></script>
 </body>
 </html>

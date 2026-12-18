@@ -59,7 +59,7 @@ async function start() {
   try { show(await api('', {text, mode: 'greenfield', faults})); }
   catch (e) { $('pstatus').textContent = e.message; $('pstatus').className = 'pill bad'; }
   finally { $('go').disabled = false; faults = []; }
-  document.getElementById('play-area').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+  document.getElementById('play-area').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start', inline: 'start'});
 }
 
 async function send(path, body) {
@@ -165,7 +165,7 @@ function render() {
   $('dcount').textContent = R && R.status === 'running' && waiting ? `${waiting} waiting` : '';
   document.querySelector('.decide').classList.toggle('active', !!items);
   $('todo-empty').hidden = !!items;
-  $('todo-empty').textContent = !R ? 'Questions and approvals appear here when the process needs a person.' : R.status === 'done' ? 'All decisions made. Your app is ready below.' : 'Nothing needs you right now. The agents are working.';
+  $('todo-empty').textContent = !R ? 'Questions and approvals appear here when the process needs a person.' : R.status === 'done' ? 'All decisions made. Your app is ready: open Try your app.' : 'Nothing needs you right now. The agents are working.';
   $('say').textContent = R && R.say ? R.say : '';
 
 }

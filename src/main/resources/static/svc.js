@@ -14,7 +14,7 @@ function boot(r) {
   $('t-err').textContent = '';
   $('try').hidden = false;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  $('try').scrollIntoView({behavior: reduce ? 'auto' : 'smooth'});
+  $('app-slide').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start', inline: 'start'});
   $('t-url').focus({preventScroll: true});
   draw();
 }
@@ -36,7 +36,7 @@ function draw() {
     return `<div class="lk"><a href="${esc(l.url)}" target="_blank" rel="noopener" data-i="${i}" data-a="open">go.example/${esc(l.code)}</a>` +
       `<small>${esc(l.url)}<br>${n} click${n === 1 ? '' : 's'}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}${l.msg ? ' · ' + esc(l.msg) : ''}</small>` +
       `<div class="acts">${S.c.has('utm_analytics') ? `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener" data-i="${i}" data-a="camp">Open from newsletter</a>` : ''}${S.c.has('bot_filtering') ? `<button data-i="${i}" data-a="bot">Open as bot</button>` : ''}<button data-i="${i}" data-a="del">Delete</button></div></div>`;
-  }).join('') : '<p class="empty">No links yet. Shorten one above.</p>';
+  }).join('') : '<p class="empty">No links yet. Shorten one and it shows up here.</p>';
   stats();
 }
 function stats() {
