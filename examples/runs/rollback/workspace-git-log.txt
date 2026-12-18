@@ -1,0 +1,7 @@
+ad8a942 (HEAD -> main, tag: v1.0.0) docs: README, CHANGELOG, ADRs and API contract for 1.0.0
+4e264df feat(link_expiration): Link expiration (TTL) - expired links return 410 Gone
+db1ef41 feat(core_api): Link service, REST API, redirects, analytics and operational filters
+5328f97 feat(core_storage): Persistence - JPA entities, repositories, Flyway migrations
+547724d feat(core_domain): Domain rules - short codes, aliases, URL validation, errors
+82124ba feat(core_scaffold): Spring Boot project scaffold, configuration and time source
+c4ba41b (tag: pre_implementation) workspace created

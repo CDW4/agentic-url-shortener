@@ -1,0 +1,6 @@
+21b6906 (HEAD -> main, tag: v1.0.0) docs: README, CHANGELOG, ADRs and API contract for 1.0.0
+0a15946 feat(core_api): Link service, REST API, redirects, analytics and operational filters
+cd4a9ba feat(core_storage): Persistence - JPA entities, repositories, Flyway migrations
+e407d31 feat(core_domain): Domain rules - short codes, aliases, URL validation, errors
+4dbe7f5 feat(core_scaffold): Spring Boot project scaffold, configuration and time source
+4186927 (tag: pre_implementation) workspace created

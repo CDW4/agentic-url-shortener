@@ -1,0 +1,47 @@
+{
+  "run_id" : "greenfield-1217-202603-283",
+  "status" : "done",
+  "nodes" : {
+    "total" : 16,
+    "succeeded" : 16
+  },
+  "success_rate" : {
+    "failed_attempts" : 0,
+    "node_executions" : 0.95,
+    "attempts" : 20,
+    "executions" : 20
+  },
+  "retries" : 0,
+  "fallbacks" : 0,
+  "rollbacks" : {
+    "terminal" : 0,
+    "automatic" : 0
+  },
+  "replans" : 1,
+  "approvals" : {
+    "decided" : 5,
+    "requested" : 6,
+    "reused" : 0
+  },
+  "mttr_seconds" : null,
+  "incidents" : [ ],
+  "latency_seconds" : 28.1,
+  "node_seconds" : {
+    "requirements" : 0.0,
+    "risk_assessment" : 0.0,
+    "design" : 0.0,
+    "impl:core_scaffold" : 0.1,
+    "impl:core_domain" : 0.1,
+    "impl:core_storage" : 0.1,
+    "impl:core_api" : 0.1,
+    "impl:rate_limiting" : 0.1,
+    "impl:utm_analytics" : 0.1,
+    "impl:security_headers" : 0.1,
+    "integrate" : 1.4,
+    "tests" : 26.0,
+    "security_scan" : 9.7,
+    "api_contract" : 22.0,
+    "docs" : 0.1,
+    "release_readiness" : 0.0
+  }
+}

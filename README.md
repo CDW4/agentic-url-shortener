@@ -1,23 +1,118 @@
 # Agentic Software Engineering System: URL Shortener
 
-A Spring Boot application that takes a requirement in plain English and drives it through
-the software lifecycle to a released, tested Java/Spring URL shortener:
+A Spring Boot app that takes a plain-English request and runs it through the software
+lifecycle, from requirements to a released, tested Java/Spring URL shortener. Agents do the
+work. An orchestrator decides what runs next. A person approves the risky steps and signs off
+the release.
 
+![A step waiting for approval](images/1-approval.png)
+
+When the run is released, you can try the shortener it built on the same page:
+
+![The finished app](images/3-try-it.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+    R[Request] --> Q[Requirements]
+    Q --> K[Risk]
+    Q --> C[Code analysis<br/><i>brownfield</i>]
+    K --> D[Design]
+    C --> D
+    D --> I1[Change 1] & I2[Change 2]
+    I1 --> I3[Change 3]
+    I2 --> G[Integrate]
+    I3 --> G
+    G --> T[Tests] & S[Security scan] & A[API contract]
+    T --> O[Docs]
+    S --> O
+    A --> O
+    O --> L[Release<br/><i>sign-off</i>]
 ```
-request ─► requirements ─┬─► risk ──────────────┐
-                         └─► code analysis* ────┴─► design ─► impl:<change> … (parallel where safe)
-                                                                     │
-                     release ◄─ docs ◄─┬─ tests ◄────────── integrate ◄┘
-                    (sign-off)         ├─ security scan ◄──┤
-                                       └─ API contract ◄───┘
-* brownfield only
-```
 
-Agents do the work. The orchestrator decides what runs when, asks a person before risky
-changes and before release, retries, falls back, rolls back or stops safely, re-plans when an
-answer changes, and records every step in a hash-chained audit log.
+1. **Requirements** turns the text into known capabilities. If something is unclear, it asks.
+2. **Design** decides the changes and their order, and adds them to the graph.
+3. Risky changes **wait for a person**. Approve and the change runs; reject and the run stops safely.
+4. Each change is applied and committed to git. Independent changes run in parallel.
+5. **Integrate** compiles the project. **Tests**, **security** and **API contract** then run in parallel.
+6. **Docs**, then **release** after sign-off: a git tag, a report and metrics.
 
-Everything is Java 21 + Spring Boot 3: the engine, its agents and the service it generates.
+If something fails, the orchestrator retries it, switches to a backup tool, rolls back to a
+checkpoint, or stops safely. Every step is written to an audit log that shows any edit.
+
+## How it meets the brief
+
+| Requirement | How |
+|---|---|
+| 1. Requirement understanding | Maps text to capabilities; asks about unclear points; writes down assumptions; lists out-of-scope items; refuses what it can't build |
+| 2. Task decomposition | Design orders changes by dependency, shared files and required files |
+| 3. Codebase reasoning | For existing code: finds affected modules, endpoints, tables and tests, and checks every edit before applying it |
+| 4. Orchestration | Dependency graph with entry and exit gates, parallel paths and joins, shared context, approvals, retries, fallback, rollback, safe stop, policy, audit log, metrics, re-planning |
+| 5. Engineering output | Java code, database migrations, unit and integration tests, OpenAPI contract, README, CHANGELOG, design records |
+| 6. Validation and risk | Risk register; gates for compile, tests (≥ 85% coverage), security, secrets and API compatibility |
+| 7. Controlled autonomy | Policy decides what needs a named person; approvals are tied to the exact plan |
+| 8. Engineering summary | This README, plus a `report.md` for every run |
+
+## Architecture
+
+Four layers, like any Spring app: **the controller receives, the orchestrator decides, the
+agents do the work, the policy says what is allowed.**
+
+| Package | What |
+|---|---|
+| `web` | REST API and the web page |
+| `engine` | `Orchestrator` (decisions), `Run`/`Node` (state), `Workspace` (git), `AuditLog`, `RunAnalytics` (metrics), `Reports` |
+| `agents` | One class per stage. Agents report results or problems and never choose what runs next |
+| `policy` | Approval rules, change control, security, secret and compliance checks |
+| `catalog` | Loads `catalog/`: `knowledge.yaml` (phrases to capabilities), `policy.yaml`, `recipes/` (reviewed changes and their code) |
+| `verify` | Runs Gradle: compile, tests and coverage, OpenAPI export, SpotBugs |
+
+**Stage lifecycle.** A stage starts only when its entry gate passes: its dependencies are
+done, any approval it needs is given, error budget is left, and fewer than 3 stages are
+running. It finishes only when its exit gate passes, for example the code compiles, tests
+pass, or no blocking findings.
+
+**When things go wrong**
+
+| Problem | Response | Limit |
+|---|---|---|
+| Temporary error | Retry, waiting longer each time | 3 attempts |
+| Tool unavailable | Backup agent (SpotBugs → rules scanner) | - |
+| A check fails after code changed | `git reset` to the checkpoint and redo | 1 time |
+| Fails again, or a person rejects | Roll back and stop safely; nothing is released | - |
+| Someone changes an answer | Discard the plan and re-plan; earlier approvals are withdrawn | - |
+| Too many failures | Safe stop | 8 errors |
+
+**Key decisions**
+
+| Decision | Why | Trade-off |
+|---|---|---|
+| Agents apply reviewed recipes instead of free-form generated code | Every line that can ship was reviewed and tested; runs are repeatable and auditable | Only builds what the catalogue covers; anything else is refused, not improvised |
+| One orchestrator makes every decision | One place to answer "why did this happen?" | It's the largest class |
+| git workspace, tags as checkpoints | Rollback is exact; each commit names the agent that made it | Needs git |
+| Approvals tied to a hash of the plan | An approval can't carry over to a different plan | People may be asked again after a re-plan |
+| Build tool behind an interface | Real Gradle in runs; a fake in unit tests, so they finish in seconds | The fake must match Gradle's output |
+
+### Why the agents use no language model
+
+This was a deliberate choice. In a regulated setting, what ships has to be predictable and
+reviewable. Here the intelligence is in the orchestration: planning, ordering, gating,
+recovery and governance. A language model could replace the requirements agent behind the
+same interface, with its output limited to the catalogue's capabilities, without changing
+the engine.
+
+## Scenarios
+
+Each scenario ran for real: Gradle compiled and tested the generated service. The report,
+metrics, audit log and git history for each one are in [`examples/runs/`](examples/runs).
+
+| Scenario | Request | Shows | Tests | Coverage | Recovery |
+|---|---|---|---|---|---|
+| [Greenfield](examples/runs/greenfield) | "Build a URL shortener: paste a long link, get a short one, with an optional custom ending and click counts." | Empty project to v1.0.0, 4 approvals | 73 pass | 96.2% | - |
+| [Brownfield](examples/runs/brownfield) | "Links should expire after a while. BUG-142: link preview bots inflate our click counts." | Analyses existing v1.0.0; a feature plus a bug fix; API stays compatible; released as v1.1.0 | 94 pass | 96.5% | 1 retry, 1 fallback |
+| [Ambiguous](examples/runs/ambiguous) | "We need to handle way more traffic, have better analytics, and it should be secure too." | Asks questions, writes down defaults, lists out-of-scope items, re-plans when an answer changes | 86 pass | 96.9% | 1 re-plan |
+| [Rollback](examples/runs/rollback) | "Build a URL shortener where links can expire." plus a planted bad change | A test fails, it rolls back, redoes the work with the same approvals, and passes | 81 pass | 96.4% | 1 rollback |
 
 ## Run it
 
@@ -27,70 +122,43 @@ Needs Java 21, Gradle 8 and git.
 gradle bootRun
 ```
 
-Open http://localhost:8080. Type a request (or pick an example), answer any questions,
-approve or reject each risky step, and when it is released, try the shortener on the same
-page. "Something breaks" injects faults so you can watch the retry, fallback and rollback.
+Open http://localhost:8080 and pick an example or type a request. Answer any questions,
+approve or reject the steps, then try the shortener. **Something breaks** injects faults so
+you can watch the retry, fallback and rollback. A run takes about 30–60 seconds because it
+really builds and tests the generated service.
 
-A real run compiles and tests the generated service with Gradle, so it takes about 30-60
-seconds. Each run leaves `runs/<id>/` with:
+Each run is saved in `runs/<id>/`: `workspace/` (the generated service as a git repository),
+`report.md`, `audit.jsonl` and `metrics.json`. To start the generated service:
+`cd runs/<id>/workspace && SHORTENER_APIKEYS=change-me gradle bootRun --args='--server.port=8081'`.
 
-| File | What |
-|---|---|
-| `workspace/` | The generated service: a git repository, one commit per agent action, a tag per release |
-| `report.md` | Engineering summary of the run |
-| `audit.jsonl` | Hash-chained audit log |
-| `metrics.json` | Success rate, retries, fallbacks, rollbacks, re-plans, MTTR, latency |
+The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
+`POST /api/runs/{id}/approvals/{stage}`, `POST /api/runs/{id}/answers`,
+`GET /api/runs/{id}/report` and `GET /api/runs/{id}/audit`.
 
-To run the generated service: `cd runs/<id>/workspace && SHORTENER_APIKEYS=change-me gradle bootRun`
-(port 8080, so stop this app first, or add `--args='--server.port=8081'`).
+## Testing
 
-### Without the web page
+| Level | What | Command |
+|---|---|---|
+| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, ordering, refusal | `gradle test` (seconds) |
+| Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `gradle test` |
+| End to end | The 4 scenarios above with real Gradle builds | `gradle e2eTest` (~4 min) |
+| Generated service | 73–94 tests per run, a coverage gate of 85% or more, SpotBugs + FindSecBugs | run by the engine |
 
-```bash
-curl -s -X POST localhost:8080/api/runs -H 'Content-Type: application/json' \
-     -d '{"text": "Build a URL shortener where links can expire", "mode": "greenfield"}'
-curl -s localhost:8080/api/runs/<id>                                   # state, graph, metrics
-curl -s -X POST localhost:8080/api/runs/<id>/approvals/impl:core_storage \
-     -H 'Content-Type: application/json' -d '{"approve": true, "by": "pat"}'
-curl -s -X POST localhost:8080/api/runs/<id>/answers \
-     -H 'Content-Type: application/json' -d '{"question": "traffic", "option": "rate_limiting", "by": "pat"}'
-curl -s localhost:8080/api/runs/<id>/report                            # when finished
-curl -s localhost:8080/api/runs/<id>/audit                             # entries + verified
-```
+CI on GitHub Actions runs both suites on every push.
 
-`mode` is `greenfield` (empty project) or `brownfield` (start from an existing v1.0.0
-service). `faults` (optional): `transient`, `unavailable`, `bad_change`, `bad_change_twice`.
+## Risks, assumptions and limitations
 
-## Tests
+- **Catalogue-bound:** it builds only what has a reviewed recipe. That's deliberate: safety over breadth.
+- **Keyword requirements:** explainable and testable, but phrasing outside the known triggers is missed.
+- **No login:** approver names are trusted. A real deployment needs SSO and roles.
+- **Single machine, in memory:** runs aren't reloaded after a restart (their files stay in `runs/`).
+- **Scope:** covers new builds, an enhancement and a bug fix. There's no refactor-only or tests/docs-only scenario yet.
+- **Demo shortener:** the shortener on the page runs in the browser to show what was built. The real generated service is in `runs/<id>/workspace`.
 
-```bash
-gradle test       # 14 engine tests, seconds (Gradle faked out)
-gradle e2eTest    # the 4 scenarios for real, ~3 minutes; then scripts/export-examples.sh
-```
+**Next steps:** persist runs, add login and two-person release approval, add a refactor
+scenario, and an optional model-backed requirements agent.
 
-## See the results without running anything
+## Use of AI assistance
 
-`examples/runs/{greenfield,brownfield,ambiguous,rollback}/`: the report, metrics, audit log
-and git history of each scenario from a real run.
-
-## Layout
-
-| Path | What |
-|---|---|
-| `src/main/java/.../engine` | Orchestrator, run state, workspace (git), audit log, reports |
-| `src/main/java/.../agents` | Requirements, risk, code analysis, design, implementation, integrate, tests, security, contract, docs, release |
-| `src/main/java/.../policy` | Governance: approvals, change control, security/secret/compliance scans |
-| `src/main/java/.../catalog` | Loads knowledge, recipes and policy |
-| `src/main/java/.../verify` | Gradle runner and report parsing |
-| `src/main/java/.../web` | REST API |
-| `src/main/resources/static` | The web page |
-| `catalog/` | `knowledge.yaml`, `policy.yaml`, `recipes/` (reviewed change sets with their code) |
-| `docs/` | Architecture, scenarios, engineering summary, code tour |
-
-## Documentation
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): components, orchestration model, control flow, key decisions
-- [docs/SCENARIOS.md](docs/SCENARIOS.md): greenfield, brownfield, ambiguous, and the rollback drill
-- [docs/ENGINEERING_SUMMARY.md](docs/ENGINEERING_SUMMARY.md): plan, testing, risks, trade-offs, assumptions, limitations
-- [docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md): the 5-minute explanation: layers, flow, decisions
-- [docs/CODE_TOUR.md](docs/CODE_TOUR.md): where to start reading the code
+Built with Claude as a coding assistant, as the brief allows. I directed the scope, design
+and review. All behaviour is covered by the tests above.

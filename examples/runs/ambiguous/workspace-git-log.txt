@@ -1,0 +1,9 @@
+44d6f22 (HEAD -> main, tag: v1.0.0) docs: README, CHANGELOG, ADRs and API contract for 1.0.0
+5045eaf feat(utm_analytics): UTM campaign attribution for clicks
+0bd3c16 feat(security_headers): Security response headers (HSTS, CSP, nosniff, frame denial)
+7b2da38 feat(rate_limiting): Per-client rate limiting (token bucket) with 429 + Retry-After
+9c92707 feat(core_api): Link service, REST API, redirects, analytics and operational filters
+0600bf5 feat(core_storage): Persistence - JPA entities, repositories, Flyway migrations
+6209c02 feat(core_domain): Domain rules - short codes, aliases, URL validation, errors
+2415ad9 feat(core_scaffold): Spring Boot project scaffold, configuration and time source
+1a12fa6 (tag: pre_implementation) workspace created
