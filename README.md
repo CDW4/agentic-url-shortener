@@ -5,16 +5,10 @@ lifecycle, from requirements to a released, tested Java/Spring URL shortener. Ag
 work. An orchestrator decides what runs next. A person approves the risky steps and signs off
 the release.
 
-![A step waiting for approval](images/1-approval.png)
-
-When the run is released, you can try the shortener it built on the same page:
-
-![The finished app](images/3-try-it.png)
-
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     R[Request] --> Q[Requirements]
     Q --> K[Risk]
     Q --> C[Code analysis<br/><i>brownfield</i>]
@@ -68,10 +62,21 @@ agents do the work, the policy says what is allowed.**
 | `catalog` | Loads `catalog/`: `knowledge.yaml` (phrases to capabilities), `policy.yaml`, `recipes/` (reviewed changes and their code) |
 | `verify` | Runs Gradle: compile, tests and coverage, OpenAPI export, SpotBugs |
 
-**Stage lifecycle.** A stage starts only when its entry gate passes: its dependencies are
-done, any approval it needs is given, error budget is left, and fewer than 3 stages are
-running. It finishes only when its exit gate passes, for example the code compiles, tests
-pass, or no blocking findings.
+**Life of a stage.** The entry gate needs: dependencies done, approval if the step is risky,
+error budget left, and fewer than 3 stages running. The exit gate needs the stage's check to
+pass, for example the code compiles, tests pass, or there are no blocking findings.
+
+```mermaid
+flowchart LR
+    N[Not started] -->|entry gate passes| R[Running]
+    N -->|risky step| A[Needs approval]
+    A -->|approved| R
+    A -->|rejected| S[Stopped safely]
+    R -->|exit gate passes| D[Done]
+    R -->|check fails| B[Rolled back to checkpoint]
+    B -->|redo once| N
+    B -->|fails again| S
+```
 
 **When things go wrong**
 
@@ -106,6 +111,14 @@ the engine.
 
 Each scenario ran for real: Gradle compiled and tested the generated service. The report,
 metrics, audit log and git history for each one are in [`examples/runs/`](examples/runs).
+
+```mermaid
+xychart-beta
+    title "Generated tests passing per scenario (all with 96%+ line coverage)"
+    x-axis [Greenfield, Brownfield, Ambiguous, Rollback]
+    y-axis "Tests" 0 --> 100
+    bar [73, 94, 86, 81]
+```
 
 | Scenario | Request | Shows | Tests | Coverage | Recovery |
 |---|---|---|---|---|---|
