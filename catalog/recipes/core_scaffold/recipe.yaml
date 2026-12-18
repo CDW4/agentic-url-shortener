@@ -4,14 +4,14 @@ kind: feature
 impact: medium
 depends_on: []
 summary: >
-  Gradle (Kotlin DSL) build on Java 21 / Spring Boot 3.4 with JaCoCo and
+  Gradle (Kotlin DSL) build on Java 17+ / Spring Boot 3.4 with JaCoCo and
   SpotBugs + FindSecBugs, validated configuration properties that fail closed
   (no API keys means the write API is off), an injectable Clock, structured
   JSON logs, Actuator liveness/readiness probes.
 symbols: [ShortenerApplication, ShortenerProperties, TimeConfig]
 decisions:
-  - decision: Java 21 + Spring Boot 3.4, Gradle Kotlin DSL
-    rationale: Team standard stack; Spring gives validation, Actuator probes, problem details and OpenAPI with little code. Java 21 records keep DTOs and value objects immutable.
+  - decision: Java 17+ (LTS) + Spring Boot 3.4, Gradle Kotlin DSL
+    rationale: Team standard stack; Spring gives validation, Actuator probes, problem details and OpenAPI with little code. Records keep DTOs and value objects immutable.
     alternatives: [Maven build, Quarkus, Micronaut]
   - decision: Validated @ConfigurationProperties record with fail-closed defaults
     rationale: Bad configuration fails at startup, not at the first request; no default credential exists.

@@ -10,7 +10,7 @@ group = "com.example"
 version = "1.0.0"
 
 java {
-    toolchain { languageVersion = JavaLanguageVersion.of(21) }
+    sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17
 }
 
 repositories { mavenCentral() }
@@ -53,3 +53,5 @@ tasks.named<com.github.spotbugs.snom.SpotBugsTask>("spotbugsMain") {
     reports.create("xml") { required = true }
 }
 tasks.named("spotbugsTest") { enabled = false }
+
+tasks.withType<JavaCompile> { options.release.set(17) }

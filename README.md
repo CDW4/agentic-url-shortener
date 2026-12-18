@@ -7,7 +7,7 @@ the release.
 
 ## Quick start
 
-Needs **Java 21** and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
+Needs **Java 17 or newer** and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
 
 ```bash
 git clone https://github.com/CDW4/agentic-url-shortener.git
@@ -25,7 +25,7 @@ Try **Something breaks** to watch it retry, fall back and roll back. Tests: `./g
 
 ### In an IDE
 
-Both need a **Java 21 JDK** selected for the project. Run configurations are included.
+Both need a **Java 17+ JDK** selected for the project. Run configurations are included.
 
 | | IntelliJ IDEA (Community or Ultimate) | VS Code |
 |---|---|---|

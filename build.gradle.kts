@@ -7,7 +7,7 @@ plugins {
 group = "com.example"
 version = "1.0.0"
 
-java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 
 repositories { mavenCentral() }
 
@@ -34,3 +34,5 @@ val e2eTest by tasks.registering(Test::class) {
     systemProperty("agentic.root", projectDir.absolutePath)
     testLogging { events("passed", "failed"); showStandardStreams = false }
 }
+
+tasks.withType<JavaCompile> { options.release.set(17) }
