@@ -5,13 +5,18 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
-    name: Java ${{ matrix.java }}
-    runs-on: ubuntu-latest
+  unit:
+    # The engine on every supported Java, and on Windows (CRLF checkout, like a developer laptop).
+    name: Unit tests · Java ${{ matrix.java }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         java: ['17', '21', '25']
+        include:
+          - os: windows-latest
+            java: '21'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -19,33 +24,41 @@ jobs:
           distribution: temurin
           java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v6
-      - name: Unit tests
-        run: ./gradlew test --no-daemon
-      - name: End-to-end scenarios (real Gradle builds)
-        run: ./gradlew e2eTest --no-daemon
+      - run: ./gradlew test
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
-          name: test-reports-java${{ matrix.java }}
+          name: unit-reports-java${{ matrix.java }}-${{ matrix.os }}
           path: build/reports/tests
 
-  windows:
-    # Windows checks files out with CRLF line endings, like a developer laptop.
-    name: Windows (Java 21)
-    runs-on: windows-latest
+  scenario:
+    # Real end-to-end runs (the engine generates, builds and tests the service), one job each,
+    # in parallel: every scenario on Java 21, plus one on Java 17, Java 25 and Windows.
+    name: Scenario ${{ matrix.scenario }} · Java ${{ matrix.java }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: greenfield, java: '21', os: ubuntu-latest}
+          - {scenario: brownfield, java: '21', os: ubuntu-latest}
+          - {scenario: refactor, java: '21', os: ubuntu-latest}
+          - {scenario: testsAndDocs, java: '21', os: ubuntu-latest}
+          - {scenario: ambiguous, java: '21', os: ubuntu-latest}
+          - {scenario: rollback, java: '21', os: ubuntu-latest}
+          - {scenario: greenfield, java: '17', os: ubuntu-latest}
+          - {scenario: greenfield, java: '25', os: ubuntu-latest}
+          - {scenario: brownfield, java: '21', os: windows-latest}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: ${{ matrix.java }}
       - uses: gradle/actions/setup-gradle@v6
-      - name: Unit tests
-        run: ./gradlew.bat test --no-daemon
-      - name: End-to-end scenarios (real Gradle builds)
-        run: ./gradlew.bat e2eTest --no-daemon
+      - run: ./gradlew e2eTest --tests "*EndToEndScenariosTest.${{ matrix.scenario }}"
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
-          name: test-reports-windows
+          name: scenario-${{ matrix.scenario }}-java${{ matrix.java }}-${{ matrix.os }}
           path: build/reports/tests

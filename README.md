@@ -126,7 +126,7 @@ runs are saved in `~/.agentic-sdlc/runs/<id>/`.
 | End to end | The 6 scenarios above with real Gradle builds | `./gradlew e2eTest` (~6 min) |
 | Generated service | 73–94 tests per run, coverage gate of 85%, SpotBugs + FindSecBugs | run by the engine |
 
-CI runs both suites on Java 17, 21 and 25 and on Windows for every push.
+CI on every push (about 3 minutes, in parallel): unit tests on Java 17, 21, 25 and Windows; each scenario as its own real run, plus scenario runs on Java 17, 25 and Windows.
 
 ## Limitations and next steps
 
