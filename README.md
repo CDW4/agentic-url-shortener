@@ -23,6 +23,19 @@ cd agentic-url-shortener
 Try **Something breaks** to watch it retry, fall back and roll back. Tests: `./gradlew test`
 (seconds) or `./gradlew e2eTest` (all 6 scenarios with real builds, ~6 min).
 
+### In an IDE
+
+Both need a **Java 21 JDK** selected for the project. Run configurations are included.
+
+| | IntelliJ IDEA (Community or Ultimate) | VS Code |
+|---|---|---|
+| Open | **File → Open**, pick the project folder, trust it, let Gradle import | **File → Open Folder**, install the recommended Java and Spring extensions when asked |
+| Run the app | Pick **Run the app** in the top-right run menu, then ▶ | **Run and Debug** panel → **Run the app** → ▶ |
+| Tests | **Unit tests** or **End-to-end scenarios** in the same menu | `./gradlew test` in the terminal (the **Testing** panel also runs the slow end-to-end tests) |
+
+Then open http://localhost:8080 as above. If you run `AgenticApplication` another way, set the
+working directory to the project folder (it reads `catalog/` and writes `runs/` from there).
+
 ## How it works
 
 ```mermaid

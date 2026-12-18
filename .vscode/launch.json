@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Run the app",
+      "request": "launch",
+      "mainClass": "com.example.agentic.AgenticApplication",
+      "projectName": "agentic-sdlc",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
