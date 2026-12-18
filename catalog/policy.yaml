@@ -38,6 +38,9 @@ change_control:
     - "settings.gradle.kts"
     - "README.md"
     - "CHANGELOG.md"
+  tests_docs_paths:         # all a tests/docs-only change may touch
+    - "src/test/**"
+    - "docs/**"
   protected_paths:          # never writable by agents, even if listed above
     - ".git/**"
     - ".github/**"

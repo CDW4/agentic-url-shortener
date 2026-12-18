@@ -50,6 +50,14 @@ class EndToEndScenariosTest {
     }
 
     @Test
+    void testsAndDocs() throws Exception {
+        Run run = o.start("Support keeps asking why aliases are refused. Document the alias rules and test each one.", "brownfield", List.of());
+        Map<String, Object> v = Scenarios.approveUntilDone(o, run, TIMEOUT);
+        assertDone(run, v);
+        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+    }
+
+    @Test
     void ambiguous() throws Exception {
         Run run = o.start("Build a URL shortener. We need to handle way more traffic, have better analytics, and it should be secure too.", "greenfield", List.of());
         Scenarios.waitFor(o, run, v -> !((List<?>) v.get("needs")).isEmpty(), 60_000);

@@ -1,0 +1,42 @@
+{
+  "run_id" : "brownfield-1218-044214-232",
+  "status" : "done",
+  "nodes" : {
+    "total" : 11,
+    "succeeded" : 11
+  },
+  "success_rate" : {
+    "failed_attempts" : 0,
+    "node_executions" : 1.0,
+    "attempts" : 11,
+    "executions" : 11
+  },
+  "retries" : 0,
+  "fallbacks" : 0,
+  "rollbacks" : {
+    "terminal" : 0,
+    "automatic" : 0
+  },
+  "replans" : 0,
+  "approvals" : {
+    "decided" : 1,
+    "requested" : 1,
+    "reused" : 0
+  },
+  "mttr_seconds" : null,
+  "incidents" : [ ],
+  "latency_seconds" : 57.5,
+  "node_seconds" : {
+    "requirements" : 0.0,
+    "risk_assessment" : 0.0,
+    "codebase_analysis" : 0.0,
+    "design" : 0.0,
+    "impl:alias_rules_docs" : 0.1,
+    "integrate" : 2.1,
+    "tests" : 31.6,
+    "security_scan" : 27.5,
+    "api_contract" : 36.6,
+    "docs" : 0.1,
+    "release_readiness" : 0.0
+  }
+}

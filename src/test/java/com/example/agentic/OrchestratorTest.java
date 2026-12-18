@@ -149,6 +149,18 @@ class OrchestratorTest {
     }
 
     @Test
+    void testsAndDocsOnlyChangeTouchesNoAppCode() throws Exception {
+        Run run = o.start("Support keeps asking why aliases are refused. Document the alias rules and test each one.", "brownfield", List.of());
+        Map<String, Object> v = Scenarios.approveUntilDone(o, run, 30_000);
+        assertThat(v.get("status")).isEqualTo("done");
+        assertThat(run.spec().recipes()).containsExactly("alias_rules_docs");
+        assertThat(run.plan().version()).isEqualTo("1.0.1");
+        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat(run.workspace().log()).contains("test(alias_rules_docs)");
+        assertThat(run.workspace().read("docs/aliases.md")).contains("Reserved words");
+    }
+
+    @Test
     void requestThatMapsToNothingIsRefusedInsteadOfImprovised() throws Exception {
         Run run = o.start("Make the dashboard dark mode.", "brownfield", List.of());
         Map<String, Object> v = Scenarios.waitFor(o, run, x -> !"running".equals(x.get("status")), 10_000);

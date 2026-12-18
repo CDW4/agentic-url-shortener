@@ -1,0 +1,4 @@
+775698b (HEAD -> main, tag: v1.0.1) docs: README, CHANGELOG, ADRs and API contract for 1.0.1
+eabc137 test(alias_rules_docs): document the custom-ending rules and test each one
+2d04f84 (tag: v1.0.0, tag: pre_implementation) existing service v1.0.0
+5d8a970 workspace created

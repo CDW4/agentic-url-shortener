@@ -1,0 +1,32 @@
+id: alias_rules_docs
+title: document the custom-ending rules and test each one
+kind: tests_docs
+impact: low
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/domain/Aliases.java
+summary: >
+  Support keeps being asked why a custom ending was refused. Add a short guide for API users
+  on the alias rules, and one test per rule in the guide, so the guide and the code cannot
+  drift apart. Tests and docs only: no app code changes.
+symbols: [Aliases.validate, Aliases.RESERVED]
+api_changes: []
+decisions:
+  - decision: One test per documented rule
+    rationale: If someone changes a rule in code, a test fails and points at the line of the guide to update.
+    alternatives: [generate the guide from the code (more tooling than the problem needs)]
+risks:
+  - risk: The guide goes out of date
+    mitigation: Every rule in it is pinned by AliasRulesTest.
+acceptance:
+  - docs/aliases.md lists every rule and every reserved word
+  - Each rule has a test
+  - No app code changes; the API contract is unchanged
+operations:
+  - op: create
+    path: docs/aliases.md
+    source: aliases.md
+  - op: create
+    path: src/test/java/com/example/shortener/domain/AliasRulesTest.java
+    source: AliasRulesTest.java
+changelog: "Docs: added a guide to custom endings (aliases) for API users, with a test for each rule. No code change."

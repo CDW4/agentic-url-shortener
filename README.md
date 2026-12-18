@@ -98,9 +98,9 @@ metrics, audit log and git history for each one are in [`examples/runs/`](exampl
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#4f46e5"}}}}%%
 xychart-beta
     title "Tests passing per scenario"
-    x-axis [Greenfield, Brownfield, Refactor, Ambiguous, Rollback]
+    x-axis [Greenfield, Brownfield, Refactor, Tests + docs, Ambiguous, Rollback]
     y-axis "Tests" 0 --> 100
-    bar [73, 94, 75, 86, 81]
+    bar [73, 94, 75, 81, 86, 81]
 ```
 
 | Scenario | Request | Shows | Tests | Coverage | Recovery |
@@ -108,6 +108,7 @@ xychart-beta
 | [Greenfield](examples/runs/greenfield) | "Build a URL shortener: paste a long link, get a short one, with an optional custom ending and click counts." | Empty project to v1.0.0, 4 approvals | 73 pass | 96.2% | - |
 | [Brownfield](examples/runs/brownfield) | "Links should expire after a while. BUG-142: link preview bots inflate our click counts." | Analyses existing v1.0.0; a feature plus a bug fix; API stays compatible; released as v1.1.0 | 94 pass | 96.5% | 1 retry, 1 fallback |
 | [Refactor](examples/runs/refactor) | "Refactor LinkService: pull the daily click counting into its own class. No behaviour change." | Moves code into a new tested class; the API contract must stay identical; released as v1.0.1 | 75 pass | 96.2% | - |
+| [Tests + docs](examples/runs/tests-docs) | "Support keeps asking why aliases are refused. Document the alias rules and test each one." | Adds a guide for API users and one test per rule; guardrails allow only test and doc files; API identical; v1.0.1 | 81 pass | 96.2% | - |
 | [Ambiguous](examples/runs/ambiguous) | "We need to handle way more traffic, have better analytics, and it should be secure too." | Asks questions, writes down defaults, lists out-of-scope items, re-plans when an answer changes | 86 pass | 96.9% | 1 re-plan |
 | [Rollback](examples/runs/rollback) | "Build a URL shortener where links can expire." plus a planted bad change | A test fails, it rolls back, redoes the work with the same approvals, and passes | 81 pass | 96.4% | 1 rollback |
 
@@ -136,9 +137,9 @@ The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
 
 | Level | What | Command |
 |---|---|---|
-| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, ordering, refusal | `gradle test` (seconds) |
+| Engine | Approvals, reject, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `gradle test` (seconds) |
 | Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `gradle test` |
-| End to end | The 5 scenarios above with real Gradle builds | `gradle e2eTest` (~5 min) |
+| End to end | The 6 scenarios above with real Gradle builds | `gradle e2eTest` (~6 min) |
 | Generated service | 73–94 tests per run, a coverage gate of 85% or more, SpotBugs + FindSecBugs | run by the engine |
 
 CI on GitHub Actions runs both suites on every push.
@@ -149,7 +150,6 @@ CI on GitHub Actions runs both suites on every push.
 - **Keyword requirements:** explainable and testable, but phrasing outside the known triggers is missed.
 - **No login:** approver names are trusted. A real deployment needs SSO and roles.
 - **Single machine, in memory:** runs aren't reloaded after a restart (their files stay in `runs/`).
-- **Scope:** covers new builds, an enhancement, a bug fix and a refactor. There's no tests/docs-only scenario yet (the refactor does add a unit test).
 - **Demo shortener:** the shortener on the page runs in the browser to show what was built. The real generated service is in `runs/<id>/workspace`.
 
 **Next steps:** persist runs, add login and two-person release approval, and an optional

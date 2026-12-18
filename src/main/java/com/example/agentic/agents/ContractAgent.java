@@ -17,13 +17,14 @@ import org.springframework.stereotype.Component;
 /**
  * Exports the OpenAPI contract from the running app, checks every API change the design
  * declared is really there, and compares with the previous release: a removed operation is
- * a breaking change and fails the gate. A refactor-only change must leave the contract
- * exactly as it was.
+ * a breaking change and fails the gate. A change made only of refactors or tests/docs must
+ * leave the contract exactly as it was.
  */
 @Component
 public class ContractAgent implements Agent {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final java.util.Set<String> NO_API_CHANGE = java.util.Set.of("refactor", "tests_docs");
     private final BuildTool build;
     private final Catalog catalog;
 
@@ -66,10 +67,10 @@ public class ContractAgent implements Agent {
         Map<String, Object> out = Map.of("operations", ops, "missing", missing, "breaking", breaking, "added", added, "baseline", before != null);
         if (!missing.isEmpty()) throw new GateFailed("Declared API changes missing from the contract: " + missing, true);
         if (!breaking.isEmpty()) throw new GateFailed("Breaking API changes: " + breaking, true);
-        boolean refactorOnly = !run.spec().recipes().isEmpty()
-                && run.spec().recipes().stream().allMatch(id -> "refactor".equals(catalog.recipe(id).kind()));
-        if (refactorOnly && !added.isEmpty()) throw new GateFailed("A refactor must not change the API, but it added: " + added, true);
-        String label = before == null ? "contract created" : refactorOnly ? "contract unchanged" : "no breaking change";
+        boolean noApiChange = !run.spec().recipes().isEmpty()
+                && run.spec().recipes().stream().allMatch(id -> NO_API_CHANGE.contains(catalog.recipe(id).kind()));
+        if (noApiChange && !added.isEmpty()) throw new GateFailed("This change must not change the API, but it added: " + added, true);
+        String label = before == null ? "contract created" : noApiChange ? "contract unchanged" : "no breaking change";
         return new Result(label, "API contract: " + ops.size() + " operations, " + (before == null ? "first version" : added.size() + " added, none removed") + ".", out);
     }
 

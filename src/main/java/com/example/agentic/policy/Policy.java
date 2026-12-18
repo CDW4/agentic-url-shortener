@@ -76,10 +76,16 @@ public class Policy {
 
     /** Change control: every path must be writable and not protected; size limits apply. */
     public List<String> changeViolations(List<String> paths, int linesAdded) {
+        return changeViolations("feature", paths, linesAdded);
+    }
+
+    /** As above, and a tests/docs-only change may touch only tests and docs, never app code. */
+    public List<String> changeViolations(String kind, List<String> paths, int linesAdded) {
         List<String> out = new ArrayList<>();
         for (String path : paths) {
             boolean writable = any("/change_control/writable_paths", path);
             if (!writable || any("/change_control/protected_paths", path)) out.add(path + " is not writable by agents");
+            else if ("tests_docs".equals(kind) && !any("/change_control/tests_docs_paths", path)) out.add(path + " is app code; a tests/docs-only change may not touch it");
         }
         int maxFiles = p.at("/change_control/max_files_per_change").asInt(30);
         int maxLines = p.at("/change_control/max_lines_per_change").asInt(1500);

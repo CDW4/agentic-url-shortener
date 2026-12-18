@@ -39,6 +39,8 @@ class PolicyTest {
         assertThat(policy.changeViolations(List.of(".github/workflows/ci.yml", "src/main/resources/.env", "src/Main.java"), 10))
                 .hasSize(2);
         assertThat(policy.changeViolations(List.of("src/Main.java"), 5000)).anyMatch(v -> v.contains("lines exceed"));
+        assertThat(policy.changeViolations("tests_docs", List.of("src/test/java/AliasRulesTest.java", "docs/aliases.md"), 10)).isEmpty();
+        assertThat(policy.changeViolations("tests_docs", List.of("src/main/java/Aliases.java"), 10)).anyMatch(v -> v.contains("app code"));
     }
 
     @Test

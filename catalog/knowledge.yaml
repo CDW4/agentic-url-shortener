@@ -21,6 +21,11 @@ capabilities:
     recipes: [refactor_link_service]
     triggers: ["refactor", "clean up", "clean-up", "tidy up", "tech debt", "technical debt"]
     brownfield_only: true
+  alias_rules_docs:
+    title: "Docs and tests: a guide to custom-ending rules, one test per rule"
+    recipes: [alias_rules_docs]
+    triggers: ["alias rules", "custom ending rules", "document the alias", "document aliases", "why aliases are refused", "aliases get refused", "aliases are refused"]
+    brownfield_only: true
   rate_limiting:
     title: Per-client rate limiting
     recipes: [rate_limiting]

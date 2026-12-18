@@ -64,7 +64,7 @@ public class DesignAgent implements Agent {
             });
             touched.put(id, paths);
             items.add(new WorkItem(id, after));
-            policy.changeViolations(r.targetPaths(), 0).forEach(v -> violations.add(id + ": " + v));
+            policy.changeViolations(r.kind(), r.targetPaths(), 0).forEach(v -> violations.add(id + ": " + v));
         }
         if (!violations.isEmpty()) throw new GateFailed("Change control: " + String.join("; ", violations), false);
 

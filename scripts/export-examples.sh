@@ -11,7 +11,7 @@ latest() {
     else grep -q "$2" "$d/audit.jsonl" && { echo "$d"; break; }; fi
   done
 }
-for spec in "greenfield:greenfield:!" "brownfield:brownfield:bot_filtering" "refactor:brownfield:refactor_link_service" \
+for spec in "greenfield:greenfield:!" "brownfield:brownfield:bot_filtering" "refactor:brownfield:refactor_link_service" "tests-docs:brownfield:alias_rules_docs" \
             "ambiguous:greenfield:replan_requested" "rollback:greenfield:\"event\":\"rollback\""; do
   IFS=: read -r name mode marker <<<"$spec"
   d=$(latest "$mode" "$marker")
