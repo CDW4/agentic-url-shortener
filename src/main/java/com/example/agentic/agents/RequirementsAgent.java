@@ -41,7 +41,7 @@ public class RequirementsAgent implements Agent {
         Set<String> caps = new LinkedHashSet<>();
         if (green) caps.add("core_service"); // an empty project always starts with the core service
         kb.capabilities().forEach((id, c) -> {
-            if ((!c.greenfieldOnly() || green) && c.triggers().stream().anyMatch(x -> has(t, x))) caps.add(id);
+            if ((!c.greenfieldOnly() || green) && (!c.brownfieldOnly() || !green) && c.triggers().stream().anyMatch(x -> has(t, x))) caps.add(id);
         });
 
         List<String> assumptions = new ArrayList<>(), decisions = new ArrayList<>();

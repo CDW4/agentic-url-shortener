@@ -17,7 +17,8 @@ import org.springframework.stereotype.Component;
 /**
  * Exports the OpenAPI contract from the running app, checks every API change the design
  * declared is really there, and compares with the previous release: a removed operation is
- * a breaking change and fails the gate.
+ * a breaking change and fails the gate. A refactor-only change must leave the contract
+ * exactly as it was.
  */
 @Component
 public class ContractAgent implements Agent {
@@ -65,7 +66,10 @@ public class ContractAgent implements Agent {
         Map<String, Object> out = Map.of("operations", ops, "missing", missing, "breaking", breaking, "added", added, "baseline", before != null);
         if (!missing.isEmpty()) throw new GateFailed("Declared API changes missing from the contract: " + missing, true);
         if (!breaking.isEmpty()) throw new GateFailed("Breaking API changes: " + breaking, true);
-        String label = before == null ? "contract created" : "no breaking change";
+        boolean refactorOnly = !run.spec().recipes().isEmpty()
+                && run.spec().recipes().stream().allMatch(id -> "refactor".equals(catalog.recipe(id).kind()));
+        if (refactorOnly && !added.isEmpty()) throw new GateFailed("A refactor must not change the API, but it added: " + added, true);
+        String label = before == null ? "contract created" : refactorOnly ? "contract unchanged" : "no breaking change";
         return new Result(label, "API contract: " + ops.size() + " operations, " + (before == null ? "first version" : added.size() + " added, none removed") + ".", out);
     }
 

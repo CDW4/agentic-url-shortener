@@ -1,0 +1,96 @@
+id: refactor_link_service
+title: "split daily click counting out of LinkService"
+kind: refactor
+impact: low
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/service/LinkService.java
+  - src/main/java/com/example/shortener/domain/LinkNotFoundException.java
+summary: >
+  Move the per-day click counting out of LinkService.stats into its own small class with its
+  own unit test, and replace three copies of the "link not found" message with one factory
+  method. No behaviour or API change.
+symbols: [LinkService.stats, LinkService.resolve, LinkService.delete, LinkNotFoundException]
+api_changes: []
+decisions:
+  - decision: Extract the daily counting into a package-private helper, not a new Spring bean
+    rationale: It is a pure function of the click times; a bean would add wiring for no benefit.
+    alternatives: [a ClickAnalytics service holding all click logic (larger change that would also move recordClick and stats)]
+  - decision: Keep the change small enough to review in one sitting
+    rationale: A refactor is safe when the existing tests and the API contract prove nothing changed.
+    alternatives: [a wider clean-up of LinkService in the same release]
+risks:
+  - risk: A refactor changes behaviour by accident
+    mitigation: All existing tests must pass and the API contract must be identical to the previous release.
+acceptance:
+  - All existing tests still pass
+  - The API contract is unchanged
+  - Daily counting has its own unit test
+operations:
+  - op: create
+    path: src/main/java/com/example/shortener/service/DailyCounts.java
+    source: DailyCounts.java
+  - op: create
+    path: src/test/java/com/example/shortener/service/DailyCountsTest.java
+    source: DailyCountsTest.java
+  - op: edit
+    path: src/main/java/com/example/shortener/domain/LinkNotFoundException.java
+    find: |2
+          public LinkNotFoundException(String message) {
+              super(message);
+          }
+    replace: |2
+          public LinkNotFoundException(String message) {
+              super(message);
+          }
+
+          public static LinkNotFoundException forCode(String code) {
+              return new LinkNotFoundException("No link with code '" + code + "'.");
+          }
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                  throw new LinkNotFoundException("No link with code '" + code + "'.");
+    replace: |2
+                  throw LinkNotFoundException.forCode(code);
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                          .map(Link::from)
+                          .orElseThrow(() -> new LinkNotFoundException("No link with code '" + code + "'."));
+    replace: |2
+                          .map(Link::from)
+                          .orElseThrow(() -> LinkNotFoundException.forCode(code));
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                      .orElseThrow(() -> new LinkNotFoundException("No link with code '" + code + "'."));
+              entity.markDeleted(clock.instant());
+    replace: |2
+                      .orElseThrow(() -> LinkNotFoundException.forCode(code));
+              entity.markDeleted(clock.instant());
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+              Map<LocalDate, Long> perDay = new TreeMap<>();
+              for (Instant at : clicks.findClickTimesSince(link.id(), since)) {
+                  perDay.merge(LocalDate.ofInstant(at, ZoneOffset.UTC), 1L, Long::sum);
+              }
+              List<DailyCount> daily = perDay.entrySet().stream()
+                      .map(e -> new DailyCount(e.getKey(), e.getValue()))
+                      .toList();
+    replace: |2
+              List<DailyCount> daily = DailyCounts.perUtcDay(clicks.findClickTimesSince(link.id(), since));
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |
+      import java.time.LocalDate;
+      import java.time.ZoneOffset;
+      import java.util.List;
+      import java.util.Map;
+      import java.util.Set;
+      import java.util.TreeMap;
+    replace: |
+      import java.util.List;
+      import java.util.Set;
+changelog: "Refactored LinkService: daily click counting moved to DailyCounts (with unit tests) and the not-found error built in one place. No behaviour or API change."

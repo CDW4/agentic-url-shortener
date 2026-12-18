@@ -10,7 +10,7 @@ import java.util.List;
  */
 public record Knowledge(LinkedHashMap<String, Capability> capabilities, List<Ambiguity> ambiguities, List<String> vagueTerms) {
 
-    public record Capability(String title, List<String> recipes, List<String> triggers, boolean greenfieldOnly) {}
+    public record Capability(String title, List<String> recipes, List<String> triggers, boolean greenfieldOnly, boolean brownfieldOnly) {}
 
     public record Ambiguity(String id, List<String> triggers, String question, List<Option> options,
                             @JsonProperty("default") String defaultOption, Boolean blocking) {

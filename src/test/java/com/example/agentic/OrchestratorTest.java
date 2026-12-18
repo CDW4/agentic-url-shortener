@@ -136,6 +136,19 @@ class OrchestratorTest {
     }
 
     @Test
+    void refactorKeepsTheContractUnchangedAndReleasesAPatch() throws Exception {
+        Run run = o.start("Refactor LinkService: pull the daily click counting into its own class. No behaviour change.", "brownfield", List.of());
+        Map<String, Object> v = Scenarios.approveUntilDone(o, run, 30_000);
+        assertThat(v.get("status")).isEqualTo("done");
+        assertThat(run.spec().recipes()).containsExactly("refactor_link_service");
+        assertThat(run.plan().version()).isEqualTo("1.0.1");
+        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat(run.workspace().read("src/main/java/com/example/shortener/service/LinkService.java"))
+                .contains("DailyCounts.perUtcDay(").doesNotContain("TreeMap", "new LinkNotFoundException(");
+        assertThat(run.workspace().hasTag("v1.0.1")).isTrue();
+    }
+
+    @Test
     void requestThatMapsToNothingIsRefusedInsteadOfImprovised() throws Exception {
         Run run = o.start("Make the dashboard dark mode.", "brownfield", List.of());
         Map<String, Object> v = Scenarios.waitFor(o, run, x -> !"running".equals(x.get("status")), 10_000);

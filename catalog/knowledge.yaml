@@ -16,6 +16,11 @@ capabilities:
     title: Exclude bots / link previews from click analytics
     recipes: [bot_filtering]
     triggers: ["bug-142", "link preview", "preview bot", "bots", "crawler", "inflated"]
+  refactor_link_service:
+    title: "Refactor LinkService: daily click counting in its own class (no behaviour change)"
+    recipes: [refactor_link_service]
+    triggers: ["refactor", "clean up", "clean-up", "tidy up", "tech debt", "technical debt"]
+    brownfield_only: true
   rate_limiting:
     title: Per-client rate limiting
     recipes: [rate_limiting]

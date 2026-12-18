@@ -58,7 +58,8 @@ public class ImplementationAgent implements Agent {
                     }
                     """);
         }
-        String sha = run.workspace().commit("agent-implement", "feat(" + r.id() + "): " + r.title());
+        String type = switch (r.kind()) { case "bugfix" -> "fix"; case "refactor" -> "refactor"; default -> "feat"; };
+        String sha = run.workspace().commit("agent-implement", type + "(" + r.id() + "): " + r.title());
         return new Result(bad ? "applied (bad change)" : "applied", r.title() + ": " + cs.files().size() + " files, commit " + sha + ".",
                 Map.of("commit", sha, "files", List.copyOf(cs.files().keySet()), "linesAdded", cs.linesAdded()));
     }
