@@ -1,0 +1,26 @@
+id: core_domain
+title: Domain rules - short codes, aliases, URL validation, errors
+kind: feature
+impact: medium
+depends_on: [core_scaffold]
+summary: >
+  Framework-free domain code: SecureRandom base62 code generation, alias
+  validation with reserved words, strict http(s) URL normalisation, and a
+  domain exception hierarchy.
+symbols: [CodeGenerator, RandomCodeGenerator, Aliases, UrlNormalizer, ShortenerException]
+decisions:
+  - decision: Random 7-char base62 codes from SecureRandom, with bounded collision retry
+    rationale: Unpredictable (no enumeration of other users' links, unlike sequential IDs); 3.5e12 space makes collisions rare; the retry bound guarantees termination.
+    alternatives: [base62 of a sequence (enumerable), hash of the URL (leaks whether a URL was shortened)]
+  - decision: Only absolute http/https targets; reject embedded credentials and self-links
+    rationale: "Blocks javascript: and data: XSS vectors, user@host phishing disguises and redirect loops."
+    alternatives: [accept any URI scheme]
+risks:
+  - risk: Shortener abused to disguise malicious destinations
+    mitigation: Scheme allow-list now; a reputation/blocklist check is a listed follow-up.
+acceptance:
+  - javascript, data, file and ftp URLs are rejected
+  - Reserved paths cannot be used as aliases
+operations:
+  - op: copy_tree
+changelog: Short-code generation, alias validation and safe URL normalisation.

@@ -1,0 +1,30 @@
+id: security_headers
+title: Security response headers (HSTS, CSP, nosniff, frame denial)
+kind: enhancement
+impact: low
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/web/RequestIdFilter.java
+summary: >
+  A servlet filter adds standard defensive headers to every response,
+  including redirects and errors. Purely additive: no existing code changes.
+symbols: [RequestIdFilter]
+api_changes:
+  - {method: "*", path: "*", change: "responses carry security headers"}
+decisions:
+  - decision: A dedicated filter right after RequestIdFilter
+    rationale: One place that sees every response; setting headers before the chain means error and redirect paths cannot skip them.
+    alternatives: [per-controller headers, Spring Security headers DSL (adds the whole framework), reverse-proxy configuration only]
+risks:
+  - risk: A strict CSP would break a browser-based API console
+    mitigation: The service serves JSON only (no Swagger UI); revisit if a UI is added.
+acceptance:
+  - Every response carries the security headers
+operations:
+  - op: create
+    path: src/main/java/com/example/shortener/web/SecurityHeadersFilter.java
+    source: SecurityHeadersFilter.java
+  - op: create
+    path: src/test/java/com/example/shortener/web/SecurityHeadersIntegrationTest.java
+    source: SecurityHeadersIntegrationTest.java
+changelog: Security headers (HSTS, CSP, X-Content-Type-Options, X-Frame-Options, Referrer-Policy) on every response.

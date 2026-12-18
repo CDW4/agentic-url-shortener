@@ -1,0 +1,61 @@
+id: rate_limiting
+title: Per-client rate limiting (token bucket) with 429 + Retry-After
+kind: enhancement
+impact: medium
+depends_on: []
+requires_existing:
+  - src/test/java/com/example/shortener/support/ApiTestSupport.java
+summary: >
+  Protects the service from traffic spikes and abusive clients: a token
+  bucket per client IP (default 120/min, burst 30), bounded memory, health
+  probes exempt, standard 429 problem response with Retry-After. Runs before
+  authentication so it also slows API-key guessing.
+symbols: [RequestIdFilter, ApiKeyFilter, ApiTestSupport]
+api_changes:
+  - {method: "*", path: "*", change: "may return 429 Too Many Requests with Retry-After"}
+decisions:
+  - decision: Token bucket keyed by client IP, in process
+    rationale: Allows short bursts (a campaign launch) while capping sustained abuse; no new infrastructure.
+    alternatives: [fixed-window counter (bursty at window edges), Redis-backed limiter (shared across instances, more infrastructure), Bucket4j library]
+  - decision: Filter order RequestId -> RateLimit -> ApiKey
+    rationale: 429s still carry a request ID; limiting before authentication slows credential guessing.
+    alternatives: [limit after authentication, per-API-key limits]
+  - decision: Health probes are exempt
+    rationale: A throttled load-balancer probe would take a healthy instance out of rotation.
+    alternatives: [limit everything]
+risks:
+  - risk: Clients behind one NAT share a limit
+    mitigation: Generous defaults; configurable; per-API-key limits are a follow-up.
+  - risk: Limit is per instance when scaled out
+    mitigation: Documented; a shared store is the scale-out path.
+  - risk: Existing tests share one Spring context and could hit the limit
+    mitigation: Test fixture raises the limit; a dedicated test context checks 429 behaviour.
+acceptance:
+  - Requests over the limit get 429 with a Retry-After header
+  - Health probes are never limited
+  - Limiter memory is bounded
+operations:
+  - op: create
+    path: src/main/java/com/example/shortener/config/RateLimitProperties.java
+    source: RateLimitProperties.java
+  - op: create
+    path: src/main/java/com/example/shortener/ratelimit/TokenBucketLimiter.java
+    source: TokenBucketLimiter.java
+  - op: create
+    path: src/main/java/com/example/shortener/ratelimit/RateLimitFilter.java
+    source: RateLimitFilter.java
+  - op: create
+    path: src/test/java/com/example/shortener/ratelimit/TokenBucketLimiterTest.java
+    source: TokenBucketLimiterTest.java
+  - op: create
+    path: src/test/java/com/example/shortener/ratelimit/RateLimitIntegrationTest.java
+    source: RateLimitIntegrationTest.java
+  - op: edit
+    path: src/test/java/com/example/shortener/support/ApiTestSupport.java
+    # The shared test context would otherwise throttle the existing suite.
+    find: |2
+          "shortener.visitor-hash-salt=test-salt",
+    replace: |2
+          "shortener.visitor-hash-salt=test-salt",
+          "shortener.rate-limit.enabled=false",
+changelog: Per-client rate limiting (default 120 requests/minute, burst 30); over-limit requests get 429 with Retry-After.

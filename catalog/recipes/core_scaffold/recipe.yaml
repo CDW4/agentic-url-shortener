@@ -1,0 +1,30 @@
+id: core_scaffold
+title: Spring Boot project scaffold, configuration and time source
+kind: feature
+impact: medium
+depends_on: []
+summary: >
+  Gradle (Kotlin DSL) build on Java 21 / Spring Boot 3.4 with JaCoCo and
+  SpotBugs + FindSecBugs, validated configuration properties that fail closed
+  (no API keys means the write API is off), an injectable Clock, structured
+  JSON logs, Actuator liveness/readiness probes.
+symbols: [ShortenerApplication, ShortenerProperties, TimeConfig]
+decisions:
+  - decision: Java 21 + Spring Boot 3.4, Gradle Kotlin DSL
+    rationale: Team standard stack; Spring gives validation, Actuator probes, problem details and OpenAPI with little code. Java 21 records keep DTOs and value objects immutable.
+    alternatives: [Maven build, Quarkus, Micronaut]
+  - decision: Validated @ConfigurationProperties record with fail-closed defaults
+    rationale: Bad configuration fails at startup, not at the first request; no default credential exists.
+    alternatives: [raw @Value injection, defaults that allow open access]
+  - decision: Inject java.time.Clock everywhere time matters
+    rationale: Expiry, analytics windows and rate limits become deterministic to test.
+    alternatives: [Instant.now() calls]
+risks:
+  - risk: Default visitor-hash salt used in production
+    mitigation: Release notes call it out as required configuration; value never logged.
+acceptance:
+  - Invalid configuration fails at startup
+  - Health probes are exposed and nothing else from Actuator
+operations:
+  - op: copy_tree
+changelog: Spring Boot project scaffold with validated configuration, JSON logs and health probes.

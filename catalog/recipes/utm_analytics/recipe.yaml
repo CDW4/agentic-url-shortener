@@ -1,0 +1,161 @@
+id: utm_analytics
+title: UTM campaign attribution for clicks
+kind: enhancement
+impact: high
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/persistence/ClickEntity.java
+  - src/main/java/com/example/shortener/web/RedirectController.java
+summary: >
+  Records utm_source / utm_medium / utm_campaign from the short-link query
+  string and adds GET /api/v1/links/{code}/campaigns with click counts per
+  campaign.
+symbols: [ClickEntity, ClickContext, ClickRepository, LinkService.recordClick, RedirectController.follow, LinkController]
+tables: [clicks]
+schema_changes:
+  - "clicks.utm_source, clicks.utm_medium, clicks.utm_campaign VARCHAR(100) NULL (additive migration V3)"
+api_changes:
+  - {method: GET, path: "/api/v1/links/{code}/campaigns", change: "new endpoint (API key)"}
+decisions:
+  - decision: Capture UTM tags from the short-link request into nullable columns
+    rationale: Marketing can reuse one short link across channels; additive columns keep old rows valid.
+    alternatives: [one short link per channel (link sprawl), parse UTM from the target URL (one value per link only)]
+  - decision: Truncate tag values to 100 characters
+    rationale: Untrusted input; bounds storage and response size without failing the redirect.
+    alternatives: [reject the click]
+risks:
+  - risk: Schema migration on the clicks table (the largest table)
+    mitigation: Nullable ADD COLUMN is metadata-only on PostgreSQL; human approval gate.
+acceptance:
+  - Clicks record UTM parameters when present
+  - The campaign endpoint returns counts per (source, medium, campaign)
+operations:
+  - op: create
+    path: src/main/resources/db/migration/V3__click_utm.sql
+    source: V3__click_utm.sql
+  - op: create
+    path: src/main/java/com/example/shortener/persistence/CampaignCount.java
+    source: CampaignCount.java
+  - op: create
+    path: src/main/java/com/example/shortener/web/CampaignStatsResponse.java
+    source: CampaignStatsResponse.java
+  - op: create
+    path: src/test/java/com/example/shortener/web/UtmCampaignsIntegrationTest.java
+    source: UtmCampaignsIntegrationTest.java
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/ClickEntity.java
+    find: |2
+          @Column(name = "visitor_hash", length = 64)
+          private String visitorHash;
+    replace: |2
+          @Column(name = "visitor_hash", length = 64)
+          private String visitorHash;
+
+          @Column(name = "utm_source", length = 100)
+          private String utmSource;
+
+          @Column(name = "utm_medium", length = 100)
+          private String utmMedium;
+
+          @Column(name = "utm_campaign", length = 100)
+          private String utmCampaign;
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/ClickEntity.java
+    find: |2
+          public String getVisitorHash() {
+              return visitorHash;
+          }
+    replace: |2
+          public String getVisitorHash() {
+              return visitorHash;
+          }
+
+          public ClickEntity withUtm(String source, String medium, String campaign) {
+              this.utmSource = source;
+              this.utmMedium = medium;
+              this.utmCampaign = campaign;
+              return this;
+          }
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/ClickRepository.java
+    find: |2
+          List<ReferrerCount> topReferrers(@Param("linkId") Long linkId, Limit limit);
+    replace: |2
+          List<ReferrerCount> topReferrers(@Param("linkId") Long linkId, Limit limit);
+
+          @Query("""
+                  select new com.example.shortener.persistence.CampaignCount(
+                      coalesce(c.utmSource, '(none)'), coalesce(c.utmMedium, '(none)'), coalesce(c.utmCampaign, '(none)'), count(c))
+                  from ClickEntity c
+                  where c.linkId = :linkId
+                  group by coalesce(c.utmSource, '(none)'), coalesce(c.utmMedium, '(none)'), coalesce(c.utmCampaign, '(none)')
+                  order by count(c) desc
+                  """)
+          List<CampaignCount> campaigns(@Param("linkId") Long linkId, Limit limit);
+  - op: edit
+    path: src/main/java/com/example/shortener/service/ClickContext.java
+    find: |2
+      public record ClickContext(String referrer, String userAgent, String clientIp) {}
+    replace: |2
+      public record ClickContext(
+              String referrer, String userAgent, String clientIp, String utmSource, String utmMedium, String utmCampaign) {
+
+          /** Kept so existing callers that have no campaign data compile unchanged. */
+          public ClickContext(String referrer, String userAgent, String clientIp) {
+              this(referrer, userAgent, clientIp, null, null, null);
+          }
+      }
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                      visitorHasher.hash(context.clientIp())));
+    replace: |2
+                      visitorHasher.hash(context.clientIp()))
+                      .withUtm(clipTag(context.utmSource()), clipTag(context.utmMedium()), clipTag(context.utmCampaign())));
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+          private static String clip(String value) {
+    replace: |2
+          public List<CampaignCount> campaigns(String code) {
+              return clicks.campaigns(resolve(code).id(), Limit.of(50));
+          }
+
+          private static String clipTag(String value) {
+              if (value == null || value.isBlank()) {
+                  return null;
+              }
+              return value.length() > 100 ? value.substring(0, 100) : value;
+          }
+
+          private static String clip(String value) {
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+      import com.example.shortener.persistence.ClickEntity;
+    replace: |2
+      import com.example.shortener.persistence.CampaignCount;
+      import com.example.shortener.persistence.ClickEntity;
+  - op: edit
+    path: src/main/java/com/example/shortener/web/RedirectController.java
+    find: |2
+                      request.getRemoteAddr()));
+    replace: |2
+                      request.getRemoteAddr(),
+                      request.getParameter("utm_source"),
+                      request.getParameter("utm_medium"),
+                      request.getParameter("utm_campaign")));
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+          @DeleteMapping("/{code}")
+    replace: |2
+          @GetMapping("/{code}/campaigns")
+          public CampaignStatsResponse campaigns(@PathVariable String code) {
+              return new CampaignStatsResponse(code, service.campaigns(code).stream()
+                      .map(c -> new CampaignStatsResponse.Campaign(c.source(), c.medium(), c.campaign(), c.clicks()))
+                      .toList());
+          }
+
+          @DeleteMapping("/{code}")
+changelog: UTM campaign attribution - clicks record utm_* parameters; new GET /api/v1/links/{code}/campaigns.

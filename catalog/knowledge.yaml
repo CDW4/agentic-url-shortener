@@ -1,0 +1,88 @@
+# Domain knowledge the requirements agent uses to map free text onto
+# reviewed capabilities. Anything that does not map is surfaced as ambiguity
+# or out of scope, never silently improvised.
+
+capabilities:
+  core_service:
+    title: Core URL shortener (create, redirect, analytics, health)
+    recipes: [core_scaffold, core_domain, core_storage, core_api]
+    triggers: ["url shortener", "shorten", "short link", "short url"]
+    greenfield_only: true
+  link_expiration:
+    title: Link expiration with 410 Gone
+    recipes: [link_expiration]
+    triggers: ["expire", "expiry", "expiration", "ttl", "time-limited", "time limited"]
+  bot_filtering:
+    title: Exclude bots / link previews from click analytics
+    recipes: [bot_filtering]
+    triggers: ["bug-142", "link preview", "preview bot", "bots", "crawler", "inflated"]
+  rate_limiting:
+    title: Per-client rate limiting
+    recipes: [rate_limiting]
+    triggers: ["rate limit", "rate-limit", "throttl", "429"]
+  unique_visitors:
+    title: Unique visitor counts
+    recipes: [unique_visitors]
+    triggers: ["unique visitor", "distinct visitor"]
+  utm_analytics:
+    title: UTM campaign attribution
+    recipes: [utm_analytics]
+    triggers: ["utm", "campaign attribution", "campaign breakdown"]
+  security_headers:
+    title: Security response headers
+    recipes: [security_headers]
+    triggers: ["security header", "hsts", "content-security-policy"]
+
+ambiguities:
+  - id: traffic
+    triggers: ["more traffic", "handle traffic", "lots of traffic", "high traffic", "scale up", "heavy load"]
+    question: >
+      "Handle way more traffic" has no target. Which outcome is in scope for
+      this change?
+    options:
+      - id: rate_limiting
+        label: Protect the service under load with per-client rate limiting (429 + Retry-After)
+        capabilities: [rate_limiting]
+        risk: low
+      - id: horizontal_scale
+        label: Run many instances behind a load balancer (needs Postgres + Redis; infrastructure change)
+        capabilities: []
+        deferred: "Requires infrastructure (shared database and cache) outside this repository."
+        risk: high
+    default: rate_limiting
+    blocking: true
+  - id: analytics
+    triggers: ["better analytics", "better stats", "more analytics", "improve analytics", "richer analytics"]
+    question: >
+      "Better analytics" for marketing - which metric do they need first?
+    options:
+      - id: unique_visitors
+        label: Unique visitors per link (no schema change)
+        capabilities: [unique_visitors]
+        risk: low
+      - id: utm_campaigns
+        label: Campaign attribution from utm_* parameters (schema migration)
+        capabilities: [utm_analytics]
+        risk: medium
+    default: unique_visitors
+    blocking: true
+  - id: security
+    triggers: ["should be secure", "more secure", "secure too", "safer", "harden"]
+    question: >
+      "Should be secure" - the service already has API-key auth, URL scheme
+      allow-listing and hashed visitor IPs. What else is expected now?
+    options:
+      - id: security_headers
+        label: Add security response headers (HSTS, CSP, nosniff, frame denial)
+        capabilities: [security_headers]
+        risk: low
+      - id: baseline_only
+        label: Nothing new - the existing baseline is enough for this release
+        capabilities: []
+        risk: low
+    default: security_headers
+    blocking: false
+
+# Words that signal an unquantified requirement.
+vague_terms: ["fast", "faster", "quick", "better", "robust", "scalable", "lots", "way more",
+              "many", "soon", "easy", "user-friendly", "secure", "reliable", "efficient"]

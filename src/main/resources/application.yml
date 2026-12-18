@@ -1,0 +1,5 @@
+server:
+  port: 8080
+agentic:
+  catalog: catalog   # knowledge, recipes and policy (versioned with the code)
+  runs: runs         # one folder per run: workspace (git), audit.jsonl, report.md, metrics.json

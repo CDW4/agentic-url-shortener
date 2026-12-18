@@ -1,0 +1,33 @@
+id: core_storage
+title: Persistence - JPA entities, repositories, Flyway migrations
+kind: feature
+impact: high
+depends_on: [core_scaffold]
+summary: >
+  Spring Data JPA repositories over a Flyway-managed schema (H2 for
+  development and tests, PostgreSQL in production). Hibernate validates the
+  schema at startup; soft delete; click analytics queries.
+symbols: [LinkEntity, ClickEntity, LinkRepository, ClickRepository, ReferrerCount]
+tables: [links, clicks]
+schema_changes:
+  - "links(id, code UNIQUE, target_url, is_custom, created_at, deleted_at)"
+  - "clicks(id, link_id FK, clicked_at, referrer, user_agent, visitor_hash) + index(link_id, clicked_at)"
+decisions:
+  - decision: Flyway owns the schema; Hibernate only validates (ddl-auto=validate)
+    rationale: Schema changes are reviewed, versioned SQL; a mismatch between code and schema fails at startup.
+    alternatives: [Hibernate auto-DDL (unreviewed changes), Liquibase]
+  - decision: Store a salted HMAC of the client IP, never the raw IP
+    rationale: Distinct-visitor analytics without retaining personal data.
+    alternatives: [store raw IP, store nothing]
+  - decision: Soft delete links
+    rationale: Keeps analytics history and an audit trail; deleted codes are never re-issued.
+    alternatives: [hard delete]
+risks:
+  - risk: Click writes become the bottleneck under heavy traffic
+    mitigation: Indexed by (link_id, clicked_at); repository boundary allows batching or a queue later.
+acceptance:
+  - Migrations create a schema that matches the entities
+  - Duplicate codes are rejected by a unique constraint
+operations:
+  - op: copy_tree
+changelog: Persistence layer with Flyway migrations and privacy-preserving click storage.

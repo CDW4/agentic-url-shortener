@@ -1,0 +1,79 @@
+id: unique_visitors
+title: Unique-visitor count in link analytics
+kind: enhancement
+impact: low
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/persistence/ClickRepository.java
+summary: >
+  Adds uniqueVisitors to the stats response: COUNT(DISTINCT visitor_hash)
+  over the salted visitor hash already stored. No schema change and no new
+  personal data.
+symbols: [ClickRepository, LinkStats, LinkService.stats, LinkStatsResponse, LinkController.stats]
+api_changes:
+  - {method: GET, path: "/api/v1/links/{code}/stats", change: "adds uniqueVisitors (additive, backward compatible)"}
+decisions:
+  - decision: Derive from the existing salted visitor_hash column
+    rationale: No migration, no new PII; an additive response field keeps the contract backward compatible.
+    alternatives: [cookie-based visitor IDs (consent implications), HyperLogLog sketches (only needed at much larger scale)]
+risks:
+  - risk: Visitors behind one NAT count once; rotating IPs count many times
+    mitigation: Documented as an approximation in the API description.
+acceptance:
+  - Stats report the number of distinct visitors
+  - Existing stats fields are unchanged
+operations:
+  - op: create
+    path: src/test/java/com/example/shortener/web/UniqueVisitorsIntegrationTest.java
+    source: UniqueVisitorsIntegrationTest.java
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/ClickRepository.java
+    find: |2
+          long countByLinkId(Long linkId);
+    replace: |2
+          long countByLinkId(Long linkId);
+
+          @Query("select count(distinct c.visitorHash) from ClickEntity c where c.linkId = :linkId")
+          long countDistinctVisitors(@Param("linkId") Long linkId);
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkStats.java
+    find: |2
+      public record LinkStats(Link link, long totalClicks, List<DailyCount> daily, List<ReferrerCount> topReferrers) {}
+    replace: |2
+      public record LinkStats(
+              Link link, long totalClicks, List<DailyCount> daily, List<ReferrerCount> topReferrers, long uniqueVisitors) {}
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+              return new LinkStats(link, clicks.countByLinkId(link.id()), daily, clicks.topReferrers(link.id(), Limit.of(5)));
+    replace: |2
+              return new LinkStats(link, clicks.countByLinkId(link.id()), daily, clicks.topReferrers(link.id(), Limit.of(5)),
+                      clicks.countDistinctVisitors(link.id()));
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkStatsResponse.java
+    find: |2
+      public record LinkStatsResponse(String code, long totalClicks, List<DailyClicks> daily, List<ReferrerClicks> topReferrers) {
+    replace: |2
+      public record LinkStatsResponse(
+              String code,
+              long totalClicks,
+              List<DailyClicks> daily,
+              List<ReferrerClicks> topReferrers,
+              @Schema(description = "Approximate distinct visitors (salted IP hash)") long uniqueVisitors) {
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkStatsResponse.java
+    find: |2
+      import java.time.LocalDate;
+    replace: |2
+      import io.swagger.v3.oas.annotations.media.Schema;
+      import java.time.LocalDate;
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+                              .toList());
+          }
+    replace: |2
+                              .toList(),
+                      stats.uniqueVisitors());
+          }
+changelog: Link stats now include uniqueVisitors (approximate distinct visitors).

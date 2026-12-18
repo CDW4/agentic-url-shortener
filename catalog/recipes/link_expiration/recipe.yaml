@@ -1,0 +1,249 @@
+id: link_expiration
+title: Link expiration (TTL) - expired links return 410 Gone
+kind: enhancement
+impact: high
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/service/LinkService.java
+  - src/main/java/com/example/shortener/persistence/LinkEntity.java
+  - src/main/java/com/example/shortener/web/LinkController.java
+summary: >
+  Optional expiresInSeconds on create (60 s to 365 days). Redirects to an
+  expired link return 410 Gone; metadata and analytics stay readable. Existing
+  callers of LinkService keep working through overloads.
+symbols: [LinkEntity, Link, LinkService.shorten, LinkService.resolve, LinkService.stats, CreateLinkRequest, LinkResponse, LinkController.create, ApiExceptionHandler]
+tables: [links]
+schema_changes:
+  - "links.expires_at TIMESTAMP WITH TIME ZONE NULL (additive migration V2)"
+api_changes:
+  - {method: POST, path: /api/v1/links, change: "accepts optional expiresInSeconds; response adds expiresAt"}
+  - {method: GET, path: "/{code}", change: "410 Gone once expired"}
+decisions:
+  - decision: 410 Gone (not 404) for expired links
+    rationale: Tells clients the resource existed and will not come back; separates expiry from typos in support tickets.
+    alternatives: [404 Not Found]
+  - decision: Relative TTL (expiresInSeconds) rather than an absolute timestamp
+    rationale: No client clock skew or time-zone mistakes; bounded 60 s - 365 d.
+    alternatives: [absolute expiresAt in the request]
+  - decision: Expiry checked after the cache lookup
+    rationale: The cached Link carries expiresAt, so a warm cache can never serve an expired link.
+    alternatives: [cache TTL set to remaining lifetime (more complex, same effect)]
+  - decision: Additive nullable column, overloads keep the old service signatures
+    rationale: Backward compatible for data (old rows never expire) and for code (existing callers compile unchanged).
+    alternatives: [a separate expiry-policy table, changing method signatures]
+risks:
+  - risk: Schema migration on a live database
+    mitigation: Additive nullable column only; upgrade-path test with pre-existing rows; human approval gate.
+  - risk: Expired link served from cache
+    mitigation: Expiry evaluated on every resolve; covered by expiryIsEnforcedEvenWhenCached.
+acceptance:
+  - A link created with expiresInSeconds redirects until expiry, then returns 410
+  - Links created without expiry never expire
+  - Stats and metadata remain available after expiry
+  - Existing v1 databases migrate without data loss
+operations:
+  - op: create
+    path: src/main/resources/db/migration/V2__link_expiration.sql
+    source: V2__link_expiration.sql
+  - op: create
+    path: src/main/java/com/example/shortener/domain/LinkExpiredException.java
+    source: LinkExpiredException.java
+  - op: create
+    path: src/test/java/com/example/shortener/web/LinkExpirationIntegrationTest.java
+    source: LinkExpirationIntegrationTest.java
+  - op: create
+    path: src/test/java/com/example/shortener/persistence/LinkExpirationMigrationTest.java
+    source: LinkExpirationMigrationTest.java
+  # --- persistence ---
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/LinkEntity.java
+    find: |2
+          @Column(name = "deleted_at")
+          private Instant deletedAt;
+    replace: |2
+          @Column(name = "deleted_at")
+          private Instant deletedAt;
+
+          /** Null means the link never expires. */
+          @Column(name = "expires_at")
+          private Instant expiresAt;
+  - op: edit
+    path: src/main/java/com/example/shortener/persistence/LinkEntity.java
+    find: |2
+          public void markDeleted(Instant at) {
+              this.deletedAt = at;
+          }
+    replace: |2
+          public void markDeleted(Instant at) {
+              this.deletedAt = at;
+          }
+
+          public Instant getExpiresAt() {
+              return expiresAt;
+          }
+
+          public LinkEntity withExpiresAt(Instant at) {
+              this.expiresAt = at;
+              return this;
+          }
+  # --- service ---
+  - op: edit
+    path: src/main/java/com/example/shortener/service/Link.java
+    find: |2
+      public record Link(long id, String code, String targetUrl, boolean custom, Instant createdAt) {
+
+          static Link from(LinkEntity entity) {
+              return new Link(entity.getId(), entity.getCode(), entity.getTargetUrl(), entity.isCustom(), entity.getCreatedAt());
+          }
+    replace: |2
+      public record Link(long id, String code, String targetUrl, boolean custom, Instant createdAt, Instant expiresAt) {
+
+          static Link from(LinkEntity entity) {
+              return new Link(entity.getId(), entity.getCode(), entity.getTargetUrl(), entity.isCustom(),
+                      entity.getCreatedAt(), entity.getExpiresAt());
+          }
+
+          public boolean isExpiredAt(Instant now) {
+              return expiresAt != null && !now.isBefore(expiresAt);
+          }
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+      import com.example.shortener.domain.CodeSpaceExhaustedException;
+    replace: |2
+      import com.example.shortener.domain.CodeSpaceExhaustedException;
+      import com.example.shortener.domain.LinkExpiredException;
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+          public Link shorten(String rawUrl, String customAlias) {
+              String url = UrlNormalizer.normalize(rawUrl, properties.maxUrlLength(), blockedHosts);
+              Instant now = clock.instant();
+    replace: |2
+          public Link shorten(String rawUrl, String customAlias) {
+              return shorten(rawUrl, customAlias, null);
+          }
+
+          /** @param ttl optional lifetime; null means the link never expires. */
+          public Link shorten(String rawUrl, String customAlias, Duration ttl) {
+              String url = UrlNormalizer.normalize(rawUrl, properties.maxUrlLength(), blockedHosts);
+              Instant now = clock.instant();
+              Instant expiresAt = ttl == null ? null : now.plus(ttl);
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                      return Link.from(links.saveAndFlush(new LinkEntity(alias, url, true, now)));
+    replace: |2
+                      return Link.from(links.saveAndFlush(new LinkEntity(alias, url, true, now).withExpiresAt(expiresAt)));
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                      return Link.from(links.saveAndFlush(new LinkEntity(code, url, false, now)));
+    replace: |2
+                      return Link.from(links.saveAndFlush(new LinkEntity(code, url, false, now).withExpiresAt(expiresAt)));
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+          public Link resolve(String code) {
+    replace: |2
+          public Link resolve(String code) {
+              return resolve(code, false);
+          }
+
+          /** @param allowExpired true for metadata/analytics reads that must still work after expiry. */
+          public Link resolve(String code, boolean allowExpired) {
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+                  cache.put(link);
+              }
+              return link;
+    replace: |2
+                  cache.put(link);
+              }
+              // Checked after the cache so a warm cache can never serve an expired link.
+              if (!allowExpired && link.isExpiredAt(clock.instant())) {
+                  throw new LinkExpiredException("Link '" + code + "' has expired.");
+              }
+              return link;
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+              Link link = resolve(code);
+              Instant since = clock.instant().minus(Duration.ofDays(days));
+    replace: |2
+              Link link = resolve(code, true);
+              Instant since = clock.instant().minus(Duration.ofDays(days));
+  # --- web ---
+  - op: edit
+    path: src/main/java/com/example/shortener/web/CreateLinkRequest.java
+    find: |2
+      import jakarta.validation.constraints.NotBlank;
+    replace: |2
+      import jakarta.validation.constraints.Max;
+      import jakarta.validation.constraints.Min;
+      import jakarta.validation.constraints.NotBlank;
+  - op: edit
+    path: src/main/java/com/example/shortener/web/CreateLinkRequest.java
+    find: |2
+              @Schema(example = "launch-2026") @Size(min = 3, max = 32) String customAlias) {}
+    replace: |2
+              @Schema(example = "launch-2026") @Size(min = 3, max = 32) String customAlias,
+              @Schema(description = "Optional lifetime in seconds; afterwards the link returns 410 Gone.", example = "86400")
+                      @Min(60) @Max(31_536_000) Long expiresInSeconds) {}
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkResponse.java
+    find: |2
+      public record LinkResponse(String code, String shortUrl, String targetUrl, boolean custom, Instant createdAt) {}
+    replace: |2
+      public record LinkResponse(
+              String code, String shortUrl, String targetUrl, boolean custom, Instant createdAt, Instant expiresAt) {}
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+      import java.net.URI;
+    replace: |2
+      import java.net.URI;
+      import java.time.Duration;
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+              Link link = service.shorten(body.url(), body.customAlias());
+    replace: |2
+              Duration ttl = body.expiresInSeconds() == null ? null : Duration.ofSeconds(body.expiresInSeconds());
+              Link link = service.shorten(body.url(), body.customAlias(), ttl);
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+              return toResponse(service.resolve(code));
+    replace: |2
+              return toResponse(service.resolve(code, true));
+  - op: edit
+    path: src/main/java/com/example/shortener/web/LinkController.java
+    find: |2
+                      link.createdAt());
+    replace: |2
+                      link.createdAt(),
+                      link.expiresAt());
+  - op: edit
+    path: src/main/java/com/example/shortener/web/ApiExceptionHandler.java
+    find: |2
+      import com.example.shortener.domain.InvalidUrlException;
+    replace: |2
+      import com.example.shortener.domain.InvalidUrlException;
+      import com.example.shortener.domain.LinkExpiredException;
+  - op: edit
+    path: src/main/java/com/example/shortener/web/ApiExceptionHandler.java
+    find: |2
+              ERRORS.put(LinkNotFoundException.class, new ErrorType(HttpStatus.NOT_FOUND, "Link not found"));
+    replace: |2
+              ERRORS.put(LinkNotFoundException.class, new ErrorType(HttpStatus.NOT_FOUND, "Link not found"));
+              ERRORS.put(LinkExpiredException.class, new ErrorType(HttpStatus.GONE, "Link expired"));
+  # --- existing test that constructs Link directly (found by impact analysis) ---
+  - op: edit
+    path: src/test/java/com/example/shortener/service/LinkServiceTest.java
+    find: |2
+              Link link = new Link(1L, "abc1234", "https://a.example", false, clock.instant());
+    replace: |2
+              Link link = new Link(1L, "abc1234", "https://a.example", false, clock.instant(), null);
+changelog: Links can now expire (expiresInSeconds); expired links return 410 Gone.

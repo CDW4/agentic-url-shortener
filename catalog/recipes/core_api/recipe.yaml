@@ -1,0 +1,40 @@
+id: core_api
+title: Link service, REST API, redirects, analytics and operational filters
+kind: feature
+impact: high
+depends_on: [core_domain, core_storage]
+summary: >
+  LinkService use cases with a Caffeine cache on the redirect path and
+  best-effort click recording; REST controllers; API-key filter (fail
+  closed); RFC 9457 problem responses; request-ID correlation; OpenAPI
+  contract with the security scheme.
+symbols: [LinkService, LinkCache, VisitorHasher, LinkController, RedirectController, ApiKeyFilter, ApiExceptionHandler, RequestIdFilter, OpenApiConfig]
+api_changes:
+  - {method: POST, path: /api/v1/links, change: create short link (API key)}
+  - {method: GET, path: "/api/v1/links/{code}", change: link metadata}
+  - {method: GET, path: "/api/v1/links/{code}/stats", change: click analytics (API key)}
+  - {method: DELETE, path: "/api/v1/links/{code}", change: soft delete (API key)}
+  - {method: GET, path: "/{code}", change: 302 redirect and click recording}
+decisions:
+  - decision: 302 redirect with Cache-Control private, max-age=0, not 301
+    rationale: Browsers cache 301s indefinitely, hiding clicks from analytics and keeping deleted links alive.
+    alternatives: [301 (fewer hits on the service)]
+  - decision: Click recording is best effort and never fails the redirect
+    rationale: Redirect availability matters more than one analytics row.
+    alternatives: [fail the request, async queue (better at scale, more infrastructure)]
+  - decision: In-process Caffeine cache for code lookups, invalidated on delete
+    rationale: Redirects dominate traffic; avoids a database read per hit. Cross-instance staleness is bounded by the TTL.
+    alternatives: [Redis (shared, more infrastructure), no cache]
+  - decision: API-key servlet filter instead of Spring Security
+    rationale: One header check on a small set of routes; fewer moving parts to review. Spring Security is the path once users and roles exist.
+    alternatives: [Spring Security with an API-key authentication provider, OAuth2 resource server]
+risks:
+  - risk: Cache serves a deleted link from another instance for up to the TTL
+    mitigation: Short TTL (300 s default); shared cache or pub/sub invalidation when scaling out.
+acceptance:
+  - POST creates a link and GET /{code} redirects with 302
+  - Write and analytics endpoints require an API key
+  - Errors are application/problem+json
+operations:
+  - op: copy_tree
+changelog: REST API for links, redirects with click analytics, health checks and an OpenAPI contract.

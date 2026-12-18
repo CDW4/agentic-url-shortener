@@ -1,0 +1,62 @@
+id: bot_filtering
+title: "BUG-142: link-preview bots counted as clicks"
+kind: bugfix
+impact: medium
+depends_on: []
+requires_existing:
+  - src/main/java/com/example/shortener/service/LinkService.java
+bug:
+  id: BUG-142
+  report: >
+    Marketing reports click counts roughly 3x higher than site visits for
+    links shared in Slack and Facebook.
+  root_cause: >
+    LinkService.recordClick stores every GET /{code}. Chat and social apps
+    fetch each shared link to build a preview card (Slackbot,
+    facebookexternalhit, Twitterbot...), so every share adds non-human clicks.
+  fix: >
+    Classify the user agent before recording. Bots still get the redirect
+    (previews keep working) but are not counted.
+summary: Exclude automated user agents from click analytics while still redirecting them.
+symbols: [LinkService.recordClick, ClickContext, RedirectController.follow]
+api_changes:
+  - {method: "*", path: "/api/v1/links/{code}/stats", change: "totalClicks excludes automated agents (behaviour change, documented)"}
+decisions:
+  - decision: Filter at write time (do not store bot clicks)
+    rationale: Every analytics query is correct without remembering a filter; no storage spent on noise.
+    alternatives: [store with an is_bot flag and filter at read time (keeps raw data but needs a migration and a filter in every query)]
+  - decision: A missing user agent is still counted
+    rationale: The bug is about preview fetches; dropping unknown clients would undercount real people.
+    alternatives: [treat a missing user agent as a bot]
+risks:
+  - risk: Historical counts are not corrected, so trends show a step down after release
+    mitigation: Called out in the CHANGELOG and release notes for analytics consumers.
+  - risk: A real browser with an unusual user agent is misclassified
+    mitigation: Conservative pattern list with browser negative tests; tuning is confined to one class.
+acceptance:
+  - Preview bots still receive a 302 redirect
+  - Clicks from preview bots are not counted
+  - Regular browser clicks are still counted
+operations:
+  - op: create
+    path: src/main/java/com/example/shortener/service/BotDetector.java
+    source: BotDetector.java
+  - op: create
+    path: src/test/java/com/example/shortener/service/BotDetectorTest.java
+    source: BotDetectorTest.java
+  - op: create
+    path: src/test/java/com/example/shortener/web/Bug142BotClicksIntegrationTest.java
+    source: Bug142BotClicksIntegrationTest.java
+  - op: edit
+    path: src/main/java/com/example/shortener/service/LinkService.java
+    find: |2
+          public boolean recordClick(Link link, ClickContext context) {
+              try {
+    replace: |2
+          public boolean recordClick(Link link, ClickContext context) {
+              if (BotDetector.isBot(context.userAgent())) {
+                  // BUG-142: link-preview fetches are not human clicks.
+                  return false;
+              }
+              try {
+changelog: "Fixed BUG-142: link-preview bots and crawlers are no longer counted as clicks. Click totals for widely shared links will drop to their true value."

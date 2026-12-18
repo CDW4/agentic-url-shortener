@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Excluded SpotBugs patterns, each with a reason. Security (FindSecBugs) rules are never
+  excluded wholesale; accept individual findings in the governance policy instead.
+-->
+<FindBugsFilter>
+  <!-- Spring injects collaborators and Java records expose their components by design;
+       these "may expose internal representation" warnings are noise for this codebase. -->
+  <Match>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>

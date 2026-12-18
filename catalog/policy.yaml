@@ -1,0 +1,92 @@
+# Governance policy for agent execution. Versioned with the code; its hash is
+# recorded in every run so an audit can show which rules applied.
+version: 2
+
+autonomy:
+  max_parallel: 3
+  default_max_attempts: 3
+  retry_backoff_seconds: 0.5      # doubled per attempt, capped at 5 s
+  error_budget: 8                  # failed attempts per run before a safe stop
+  max_rollback_cycles: 1           # automatic rollback + re-implement cycles
+
+approvals:
+  # Any matching rule makes the node wait for a named human approver.
+  rules:
+    - id: high-impact
+      when: {impact: high}
+      reason: High-impact change (schema, public API or core behaviour)
+    - id: schema-migration
+      when: {touches: ["src/main/resources/db/migration/**"]}
+      reason: Database schema migration (Flyway)
+    - id: build-change
+      when: {touches: ["build.gradle.kts", "settings.gradle.kts", "gradle/**"]}
+      reason: Build or dependency change (supply chain)
+    - id: auth-change
+      when: {touches: ["src/main/java/**/web/ApiKeyFilter.java", "src/main/java/**/config/ShortenerProperties.java"]}
+      reason: Authentication or credential configuration change
+    - id: release
+      when: {stage: release}
+      reason: Release sign-off (final quality control)
+  forbidden_approvers: [orchestrator, agent, system, auto]
+
+change_control:
+  writable_paths:
+    - "src/**"
+    - "config/**"
+    - "docs/**"
+    - "build.gradle.kts"
+    - "settings.gradle.kts"
+    - "README.md"
+    - "CHANGELOG.md"
+  protected_paths:          # never writable by agents, even if listed above
+    - ".git/**"
+    - ".github/**"
+    - "gradle/wrapper/**"
+    - "**/.env"
+    - "**/*.pem"
+    - "**/*.jks"
+  max_files_per_change: 30        # the core API layer is ~24 files
+  max_lines_per_change: 1500
+
+security:
+  code_paths: ["**/*.java"]
+  forbidden_patterns:
+    - {id: SEC-EXEC, pattern: 'Runtime\.getRuntime\(\)\.exec|new\s+ProcessBuilder\(', severity: high, message: "OS command execution"}
+    - {id: SEC-DESER, pattern: 'new\s+ObjectInputStream\(', severity: high, message: "Java deserialization of untrusted data"}
+    - {id: SEC-SQLI, pattern: '(createQuery|createNativeQuery|executeQuery|prepareStatement)\([^)]*"\s*\+', severity: high, message: "SQL built by string concatenation"}
+    - {id: SEC-RANDOM, pattern: 'new\s+Random\(', severity: medium, message: "java.util.Random is predictable; use SecureRandom"}
+    - {id: SEC-HASH, pattern: 'MessageDigest\.getInstance\(\s*"(MD5|SHA-?1)"', severity: medium, message: "weak hash algorithm"}
+    - {id: SEC-TLS, pattern: 'TrustAllCerts|X509TrustManager\s*\(\)\s*\{|setHostnameVerifier\(\s*\(', severity: high, message: "TLS verification disabled"}
+    - {id: SEC-CORS, pattern: '@CrossOrigin\(\s*(origins\s*=\s*)?"\*"', severity: medium, message: "CORS open to every origin"}
+  secret_patterns:
+    - {id: SECRET-AWS, pattern: 'AKIA[0-9A-Z]{16}', message: "AWS access key"}
+    - {id: SECRET-PEM, pattern: '-----BEGIN [A-Z ]*PRIVATE KEY-----', message: "private key"}
+    - {id: SECRET-GENERIC, pattern: '(?i)(api[_-]?keys?|secret|password|token|salt)\s*[=:]\s*"?[A-Za-z0-9_\-]{24,}', message: "hard-coded credential"}
+  # Static-analysis findings a human reviewed and accepted. They stay in the
+  # report but do not block release. Every entry needs a justification.
+  accepted_findings:
+    - rule: SPRING_ENDPOINT
+      where: "com.example.shortener.web.*"
+      justification: "FindSecBugs flags every Spring endpoint for review; each one is reviewed in design and covered by integration tests."
+    - rule: UNVALIDATED_REDIRECT
+      where: "com.example.shortener.web.RedirectController"
+      justification: "Redirecting is the product. Targets are validated at creation (http/https only, no credentials, no self-links)."
+
+compliance:
+  rules:
+    - id: PII-RAW-IP
+      description: Raw client IP addresses must not be persisted (store a salted hash).
+      pattern: '(?i)\b(ip|ip_address|client_ip|remote_addr)\s+(VARCHAR|TEXT|INET)'
+      paths: ["src/main/resources/db/migration/*.sql"]
+      severity: critical
+    - id: PII-LOG-IP
+      description: Client IPs must not be written to logs.
+      pattern: '(?i)log\.\w+\([^;]*(getRemoteAddr|clientIp)'
+      paths: ["src/main/java/**/*.java"]
+      severity: high
+
+release:
+  min_coverage: 85
+  blocking_severities: [high, critical]
+  require_changelog: true
+  require_contract_check: true
