@@ -20,6 +20,11 @@ public interface BuildTool {
     /** SpotBugs + FindSecBugs findings. Throws Unavailable if the tool cannot run. */
     List<Bug> spotbugs(Path project);
 
+    /** Where a build reports what it is doing right now; the orchestrator points it at the running stage. */
+    ThreadLocal<java.util.function.Consumer<String>> PROGRESS = ThreadLocal.withInitial(() -> s -> { });
+
+    static void progress(String what) { PROGRESS.get().accept(what); }
+
     class Unavailable extends RuntimeException {
         public Unavailable(String m) { super(m); }
     }

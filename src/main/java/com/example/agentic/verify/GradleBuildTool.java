@@ -112,16 +112,21 @@ public class GradleBuildTool implements BuildTool {
     private static Result gradle(Path project, String... tasks) {
         List<String> cmd = new ArrayList<>(List.of(GRADLE));
         cmd.addAll(List.of(tasks));
-        cmd.addAll(List.of("--console=plain", "--warning-mode=none", "-q", "--build-cache"));
+        cmd.addAll(List.of("--console=plain", "--warning-mode=none", "--build-cache"));
         Path log = null;
         Process p = null;
         try {
             // Output goes to a file so waiting stays interruptible: a person's stop cancels the build.
             log = Files.createTempFile("gradle-", ".log");
             p = new ProcessBuilder(cmd).directory(project.toFile()).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-            if (!p.waitFor(15, TimeUnit.MINUTES)) {
-                kill(p);
-                return new Result(false, "gradle timed out");
+            BuildTool.progress("starting Gradle");
+            long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(15);
+            while (!p.waitFor(1, TimeUnit.SECONDS)) {
+                if (System.nanoTime() > deadline) {
+                    kill(p);
+                    return new Result(false, "gradle timed out");
+                }
+                BuildTool.progress(step(log));
             }
             return new Result(p.exitValue() == 0, Files.readString(log, StandardCharsets.UTF_8));
         } catch (IOException e) {
@@ -133,6 +138,32 @@ public class GradleBuildTool implements BuildTool {
         } finally {
             if (log != null) try { Files.deleteIfExists(log); } catch (IOException ignored) { }
         }
+    }
+
+    /** Gradle's latest "> Task :name" line, in plain words. */
+    static String step(Path log) {
+        String tail;
+        try (java.io.RandomAccessFile f = new java.io.RandomAccessFile(log.toFile(), "r")) {
+            long from = Math.max(0, f.length() - 8192);
+            byte[] b = new byte[(int) (f.length() - from)];
+            f.seek(from);
+            f.readFully(b);
+            tail = new String(b, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "working";
+        }
+        int i = tail.lastIndexOf("> Task :");
+        if (i < 0) return "starting Gradle (the first time also downloads libraries)";
+        String task = tail.substring(i + 8).split("[\\s]", 2)[0];
+        return switch (task) {
+            case "compileJava" -> "compiling the code";
+            case "compileTestJava" -> "compiling the tests";
+            case "processResources", "processTestResources", "classes", "testClasses" -> "preparing files";
+            case "test" -> "running the tests";
+            case "jacocoTestReport" -> "measuring test coverage";
+            case "spotbugsMain" -> "scanning for security bugs";
+            default -> "Gradle: " + task;
+        };
     }
 
     private static void kill(Process p) {

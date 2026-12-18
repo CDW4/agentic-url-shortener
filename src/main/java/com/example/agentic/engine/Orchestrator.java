@@ -178,11 +178,12 @@ public class Orchestrator {
         n.attempts++;
         n.agent = agent.name();
         n.startedNanos = System.nanoTime();
+        n.detail = "";
         run.attempts++;
         int gen = run.generation;
         run.audit.add("orchestrator", "node_started", n.id, "agent=" + agent.name() + " attempt=" + n.attempts);
         if (n.id.equals("integrate")) {
-            run.say = "Integrate: compiling the whole project with Gradle. The first build on a computer also downloads its libraries, so it can take a few minutes.";
+            run.say = "Integrate: building the whole project with Gradle. The first build on a computer also downloads its libraries, so it can take a few minutes; the timer shows it is still working.";
         }
         run.inFlight.incrementAndGet();
         @SuppressWarnings("unchecked")
@@ -200,6 +201,7 @@ public class Orchestrator {
     }
 
     private void execute(Run run, Node n, Agent agent, int gen) {
+        BuildTool.PROGRESS.set(s -> n.detail = s);
         try {
             Agent.Result r = agent.run(run, n);
             finish(run, n, gen, () -> succeeded(run, n, r));
@@ -211,6 +213,9 @@ public class Orchestrator {
             finish(run, n, gen, () -> unavailable(run, n, e));
         } catch (Exception e) {
             finish(run, n, gen, () -> failedAttempt(run, n, e));
+        } finally {
+            BuildTool.PROGRESS.remove();
+            n.detail = "";
         }
     }
 

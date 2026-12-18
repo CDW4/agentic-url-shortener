@@ -100,6 +100,7 @@ const STY = {
   stale: {f: 'none', s: '#8f7aa8', d: '4 4', t: '#c9bdd6', o: .75},
 };
 
+const mmss = t => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 function drawGraph() {
   const svg = $('psvg');
   if (!R) { svg.setAttribute('viewBox', '0 0 600 60'); svg.innerHTML = '<text x="300" y="34" text-anchor="middle" font-size="14" fill="#c9bdd6">Graph appears here.</text>'; svg.style.minWidth = ''; return; }
@@ -112,7 +113,7 @@ function drawGraph() {
     out += `<path d="M${x1},${y1}C${m},${y1} ${m},${y2} ${x2},${y2}" fill="none" stroke="#8f7aa8" stroke-opacity=".55" stroke-width="1.5" marker-end="url(#par)"/>`;
   }
   for (const v of R.order) {
-    const n = R.nodes[v], S = STY[n.st], p = L.pos[v], cx = p.x + L.W / 2, lab = n.lab;
+    const n = R.nodes[v], S = STY[n.st], p = L.pos[v], cx = p.x + L.W / 2, lab = n.st === 'run' && n.secs >= 2 ? mmss(n.secs) : n.lab;
     out += `<g class="n-${n.st}" opacity="${S.o || 1}"><title>${esc(nm(v) + (lab ? ': ' + lab : ''))}</title>` +
       `<rect x="${p.x}" y="${p.y}" width="${L.W}" height="${L.H}" rx="10" fill="${S.f}" stroke="${v.startsWith('impl:') && (n.st === 'idle' || n.st === 'ok') ? '#8fd3ff' : S.s}" stroke-width="${n.st === 'run' || n.st === 'fail' ? 2.5 : 1.5}" stroke-dasharray="${S.d}"/>` +
       `<text x="${cx}" y="${p.y + (lab ? 20 : 29)}" text-anchor="middle" font-size="13" font-weight="600" fill="${S.t}">${esc(nm(v))}</text>` +
@@ -170,7 +171,9 @@ function render() {
   document.querySelector('.decide').classList.toggle('active', !!items);
   $('todo-empty').hidden = !!items;
   $('todo-empty').textContent = !R ? 'Questions and approvals appear here when the process needs a person.' : R.status === 'done' ? 'All decisions made. Your app is ready: open Try your app.' : 'Nothing needs you right now. The agents are working.';
-  $('say').textContent = R && R.say ? R.say : '';
+  const busy = R && R.status === 'running' ? R.order.filter(id => R.nodes[id].st === 'run' && R.nodes[id].secs >= 3) : [];
+  const now = busy.map(id => `${nm(id)} ${mmss(R.nodes[id].secs)}${R.nodes[id].detail ? ': ' + R.nodes[id].detail : ''}`).join(' · ');
+  $('say').textContent = (now ? `Working on ${now}. ` : '') + (R && R.say ? R.say : '');
 
 }
 

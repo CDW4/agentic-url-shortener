@@ -23,7 +23,8 @@ final class RunView {
             Map<String, Object> nodes = new LinkedHashMap<>();
             Map<String, Object> waiting = new LinkedHashMap<>();
             for (Node x : run.nodes.values()) {
-                nodes.put(x.id, Map.of("id", x.id, "deps", List.copyOf(x.deps), "st", STATES.get(x.state), "lab", x.label, "attempts", x.attempts, "agent", x.agent));
+                nodes.put(x.id, Map.of("id", x.id, "deps", List.copyOf(x.deps), "st", STATES.get(x.state), "lab", x.label, "attempts", x.attempts, "agent", x.agent,
+                        "detail", x.detail, "secs", x.state == State.RUNNING ? (int) ((System.nanoTime() - x.startedNanos) / 1_000_000_000L) : 0));
                 if (x.state == State.WAITING && !x.id.equals("requirements")) waiting.put(x.id, approvalReasons.apply(x));
             }
             v.put("nodes", nodes);

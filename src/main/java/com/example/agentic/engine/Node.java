@@ -16,6 +16,8 @@ public class Node {
     String agent = "";
     long startedNanos;
     double seconds;
+    /** What a running stage is doing right now, in plain words (e.g. "running the tests"). */
+    volatile String detail = "";
 
     Node(String id, List<String> deps) {
         this.id = id;
