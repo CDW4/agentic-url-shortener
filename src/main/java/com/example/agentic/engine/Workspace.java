@@ -37,7 +37,7 @@ public class Workspace {
         }
         git("init", "-q", "-b", "main");
         git("add", "-A");
-        git("commit", "-q", "-m", "workspace created");
+        git("-c", "user.name=orchestrator", "-c", "user.email=orchestrator@agents.local", "commit", "-q", "-m", "workspace created");
     }
 
     public synchronized String read(String rel) {
