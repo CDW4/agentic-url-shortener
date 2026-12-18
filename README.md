@@ -20,32 +20,23 @@ cd agentic-url-shortener
 2. Click **Basic**, then **Build it**.
 3. Click **Approve** on each step it asks about (about a minute; it really builds and tests the app).
    Click **Reject** instead and it rolls back and stops safely; **Resume from this step** carries on.
-4. When it says your app is ready, shorten a link and click it.
+4. It opens **Try your app**: shorten a link and click it.
 
-Try **Something breaks** to watch it retry, fall back and roll back. Tests: `./gradlew test`
-(seconds) or `./gradlew e2eTest` (all 6 scenarios with real builds, ~6 min).
+Try **Something breaks** to watch it retry, fall back and roll back.
 
 If it won't start:
 
 | You see | Do this |
 |---|---|
-| `Unsupported class file major version` or a Java version error | Use Java 17 or newer: set `JAVA_HOME` to that JDK, or pick it in your IDE |
-| `Port 8080 was already in use` | `./gradlew bootRun --args='--server.port=8081'` and open port 8081 |
+| A Java version error | Use Java 17 or newer: set `JAVA_HOME`, or pick the JDK in your IDE |
+| `Failed to clean up stale outputs` (Windows) | Close other running copies, run `./gradlew --stop`, delete `build`, try again. Cloning outside OneDrive (e.g. `C:\dev`) avoids sync locks |
+| `Port 8080 was already in use` | `./gradlew bootRun --args='--server.port=8081'` |
 
-### In an IDE
+**In an IDE** (run configurations included; select a Java 17+ JDK):
+IntelliJ: **File → Open** the folder, then pick **Run the app** in the run menu.
+VS Code: **Open Folder**, accept the recommended Java extensions, then **Run and Debug → Run the app**.
 
-Both need a **Java 17+ JDK** selected for the project (in IntelliJ also check **Settings → Build Tools → Gradle → Gradle JVM**). Run configurations are included.
-
-| | IntelliJ IDEA (Community or Ultimate) | VS Code |
-|---|---|---|
-| Open | **File → Open**, pick the project folder, trust it, let Gradle import | **File → Open Folder**, install the recommended Java and Spring extensions when asked |
-| Run the app | Pick **Run the app** in the top-right run menu, then ▶ | **Run and Debug** panel → **Run the app** → ▶ |
-| Tests | **Unit tests** or **End-to-end scenarios** in the same menu | `./gradlew test` in the terminal (the **Testing** panel also runs the slow end-to-end tests) |
-
-Then open http://localhost:8080 as above. If you run `AgenticApplication` another way, set the
-working directory to the project folder (it reads `catalog/` and writes `runs/` from there).
-
-## How it works
+## Architecture
 
 ```mermaid
 flowchart TD
@@ -59,34 +50,15 @@ flowchart TD
     J --> K[Release]
 ```
 
-1. **Requirements** turns the text into known capabilities. If something is unclear, it asks.
-2. **Design** decides the changes and their order, and adds them to the graph.
-3. Risky changes **wait for a person**. Approve and the change runs; reject and the run rolls back and stops safely, then **Resume** carries on from that step
-   with your earlier approvals still valid.
-4. Each change is applied and committed to git. Independent changes run in parallel.
-5. **Integrate** compiles the project. **Tests**, **security** and **API contract** then run in parallel.
-6. **Docs**, then **release** after sign-off: a git tag, a report and metrics.
+An orchestrator runs the stages as a dependency graph. A stage starts when its dependencies
+are done, any required approval is given and the error budget allows it (at most 3 run at
+once); it finishes only if its check passes (compiles, tests and coverage, no blocking
+findings, compatible API). Each change is a git commit; the last good point is a git tag.
+Risky changes wait for a named person; a rejection rolls back and stops safely, and **Resume**
+carries on from that step. Every step goes to a tamper-evident audit log.
 
-If something fails, the orchestrator retries it, switches to a backup tool, rolls back to a
-checkpoint, or stops safely. Every step is written to an audit log that shows any edit.
-
-## How it meets the brief
-
-| Requirement | How |
-|---|---|
-| 1. Requirement understanding | Maps text to capabilities; asks about unclear points; writes down assumptions; lists out-of-scope items; refuses what it can't build |
-| 2. Task decomposition | Design orders changes by dependency, shared files and required files |
-| 3. Codebase reasoning | For existing code: finds affected modules, endpoints, tables and tests, and checks every edit before applying it |
-| 4. Orchestration | Dependency graph with entry and exit gates, parallel paths and joins, shared context, approvals, retries, fallback, rollback, safe stop, policy, audit log, metrics, re-planning |
-| 5. Engineering output | Java code, database migrations, unit and integration tests, OpenAPI contract, README, CHANGELOG, design records |
-| 6. Validation and risk | Risk register; gates for compile, tests (≥ 85% coverage), security, secrets and API compatibility |
-| 7. Controlled autonomy | Policy decides what needs a named person; approvals are tied to the exact plan |
-| 8. Engineering summary | This README, plus a `report.md` for every run |
-
-## Architecture
-
-Four layers, like any Spring app: **the controller receives, the orchestrator decides, the
-agents do the work, the policy says what is allowed.**
+**Components.** The controller receives, the orchestrator decides, the agents do the work,
+the policy says what is allowed.
 
 | Package | What |
 |---|---|
@@ -96,10 +68,6 @@ agents do the work, the policy says what is allowed.**
 | `policy` | Approval rules, change control, security, secret and compliance checks |
 | `catalog` | Loads `catalog/`: `knowledge.yaml` (phrases to capabilities), `policy.yaml`, `recipes/` (reviewed changes and their code) |
 | `verify` | Runs Gradle: compile, tests and coverage, OpenAPI export, SpotBugs |
-
-**Life of a stage.** The entry gate needs: dependencies done, approval if the step is risky,
-error budget left, and fewer than 3 stages running. The exit gate needs the stage's check to
-pass, for example the code compiles, tests pass, or there are no blocking findings.
 
 **When things go wrong**
 
@@ -116,33 +84,30 @@ pass, for example the code compiles, tests pass, or there are no blocking findin
 
 | Decision | Why | Trade-off |
 |---|---|---|
-| Agents apply reviewed recipes instead of free-form generated code | Every line that can ship was reviewed and tested; runs are repeatable and auditable | Only builds what the catalogue covers; anything else is refused, not improvised |
+| Agents apply reviewed recipes; no language model generates code | In a regulated setting what ships must be predictable and reviewable, so the intelligence is in the orchestration (planning, gating, recovery) | Only builds what the catalogue covers; anything else is refused, not improvised. A model could sit behind the requirements agent's interface later |
 | One orchestrator makes every decision | One place to answer "why did this happen?" | It's the largest class |
 | git workspace, tags as checkpoints | Rollback is exact; each commit names the agent that made it | Needs git |
 | Approvals tied to a hash of the plan | An approval can't carry over to a different plan | People may be asked again after a re-plan |
 | Build tool behind an interface | Real Gradle in runs; a fake in unit tests, so they finish in seconds | The fake must match Gradle's output |
 
-### Why the agents use no language model
+## How it meets the brief
 
-This was a deliberate choice. In a regulated setting, what ships has to be predictable and
-reviewable. Here the intelligence is in the orchestration: planning, ordering, gating,
-recovery and governance. A language model could replace the requirements agent behind the
-same interface, with its output limited to the catalogue's capabilities, without changing
-the engine.
+| Requirement | How |
+|---|---|
+| 1. Requirement understanding | Maps text to capabilities; asks about unclear points; writes down assumptions; lists out-of-scope items; refuses what it can't build |
+| 2. Task decomposition | Design orders changes by dependency, shared files and required files |
+| 3. Codebase reasoning | For existing code: finds affected modules, endpoints, tables and tests, and checks every edit before applying it |
+| 4. Orchestration | Dependency graph with entry and exit gates, parallel paths and joins, shared context, approvals, retries, fallback, rollback, safe stop, policy, audit log, metrics, re-planning |
+| 5. Engineering output | Java code, database migrations, unit and integration tests, OpenAPI contract, README, CHANGELOG, design records |
+| 6. Validation and risk | Risk register; gates for compile, tests (≥ 85% coverage), security, secrets and API compatibility |
+| 7. Controlled autonomy | Policy decides what needs a named person; approvals are tied to the exact plan |
+| 8. Engineering summary | This README, plus a `report.md` for every run |
 
 ## Scenarios
 
-Each scenario ran for real: Gradle compiled and tested the generated service. The report,
-metrics, audit log and git history for each one are in [`examples/runs/`](examples/runs).
-
-```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#4f46e5"}}}}%%
-xychart-beta
-    title "Tests passing per scenario"
-    x-axis [Greenfield, Brownfield, Refactor, Tests + docs, Ambiguous, Rollback]
-    y-axis "Tests" 0 --> 100
-    bar [73, 94, 75, 81, 86, 81]
-```
+Each scenario ran for real: Gradle generated, compiled and tested the service. The report,
+metrics, audit log and git history of each are in [`examples/runs/`](examples/runs). Your own
+runs are saved in `~/.agentic-sdlc/runs/<id>/`.
 
 | Scenario | Request | Shows | Tests | Coverage | Recovery |
 |---|---|---|---|---|---|
@@ -153,37 +118,25 @@ xychart-beta
 | [Ambiguous](examples/runs/ambiguous) | "We need to handle way more traffic, have better analytics, and it should be secure too." | Asks questions, writes down defaults, lists out-of-scope items, re-plans when an answer changes | 86 pass | 96.9% | 1 re-plan |
 | [Rollback](examples/runs/rollback) | "Build a URL shortener where links can expire." plus a planted bad change | A test fails, it rolls back, redoes the work with the same approvals, and passes | 81 pass | 96.4% | 1 rollback |
 
-## More on running
-
-Each run is saved in `runs/<id>/`: `workspace/` (the generated service as a git repository),
-`report.md`, `audit.jsonl` and `metrics.json`. To start the generated service:
-`cd runs/<id>/workspace && SHORTENER_APIKEYS=change-me ../../../gradlew bootRun --args='--server.port=8081'`.
-
-The same is available without the page: `POST /api/runs`, `GET /api/runs/{id}`,
-`POST /api/runs/{id}/approvals/{stage}`, `POST /api/runs/{id}/answers`,
-`GET /api/runs/{id}/report` and `GET /api/runs/{id}/audit`.
-
 ## Testing
 
 | Level | What | Command |
 |---|---|---|
-| Engine | Approvals, reject and resume, questions and re-plan, retry, fallback, rollback, terminal rollback, brownfield, refactor, tests/docs only, ordering, refusal | `./gradlew test` (seconds) |
-| Guardrails | Approval rules, protected paths, security and secret scans, approver names, audit tamper detection | `./gradlew test` |
+| Engine and guardrails | Approvals, reject and resume, questions and re-plan, retry, fallback, rollback, refactor and tests/docs rules, approval and path policy, security and secret scans, audit tampering | `./gradlew test` (seconds) |
 | End to end | The 6 scenarios above with real Gradle builds | `./gradlew e2eTest` (~6 min) |
-| Generated service | 73–94 tests per run, a coverage gate of 85% or more, SpotBugs + FindSecBugs | run by the engine |
+| Generated service | 73–94 tests per run, coverage gate of 85%, SpotBugs + FindSecBugs | run by the engine |
 
-CI on GitHub Actions runs both suites on every push.
+CI runs both suites on Java 17, 21 and 25 and on Windows for every push.
 
-## Risks, assumptions and limitations
+## Limitations and next steps
 
-- **Catalogue-bound:** it builds only what has a reviewed recipe. That's deliberate: safety over breadth.
-- **Keyword requirements:** explainable and testable, but phrasing outside the known triggers is missed.
-- **No login:** approver names are trusted. A real deployment needs SSO and roles.
-- **Single machine, in memory:** runs aren't reloaded after a restart (their files stay in `runs/`).
-- **Demo shortener:** the shortener on the page runs in the browser to show what was built. The real generated service is in `runs/<id>/workspace`.
+- **Catalogue-bound:** builds only what has a reviewed recipe; safety over breadth.
+- **Keyword requirements:** explainable and testable, but phrasing outside known triggers is missed.
+- **No login:** approver names are trusted; a real deployment needs SSO and roles.
+- **Single machine, in memory:** runs aren't reloaded after a restart.
+- **Demo shortener:** the one on the page runs in the browser; the real generated service is in the run's `workspace/`.
 
-**Next steps:** persist runs, add login and two-person release approval, and an optional
-model-backed requirements agent.
+Next: persist runs, add login and two-person release approval, optionally a model-backed requirements agent.
 
 ## Use of AI assistance
 

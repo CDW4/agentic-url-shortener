@@ -14,11 +14,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 /**
  * The deliverable scenarios, for real: Gradle compiles and tests the generated service.
- * Run with `gradle e2eTest` (several minutes). Each run leaves runs/&lt;id&gt;/ with the
+ * Run with `gradle e2eTest` (several minutes). Each run leaves ~/.agentic-sdlc/runs/&lt;id&gt;/ with the
  * workspace (a git repository), audit.jsonl, report.md and metrics.json.
  */
 @Tag("e2e")
-@SpringBootTest(properties = "agentic.runs=runs")
+@SpringBootTest(properties = "agentic.runs=${user.home}/.agentic-sdlc/runs")
 class EndToEndScenariosTest {
 
     static final long TIMEOUT = 30 * 60_000;
@@ -46,7 +46,7 @@ class EndToEndScenariosTest {
         Map<String, Object> v = Scenarios.approveUntilDone(o, run, TIMEOUT);
         assertDone(run, v);
         assertThat(run.plan().version()).isEqualTo("1.0.1");
-        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat((java.util.List<?>) run.output("api_contract").get("added")).isEmpty();
     }
 
     @Test
@@ -54,7 +54,7 @@ class EndToEndScenariosTest {
         Run run = o.start("Support keeps asking why aliases are refused. Document the alias rules and test each one.", "brownfield", List.of());
         Map<String, Object> v = Scenarios.approveUntilDone(o, run, TIMEOUT);
         assertDone(run, v);
-        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat((java.util.List<?>) run.output("api_contract").get("added")).isEmpty();
     }
 
     @Test

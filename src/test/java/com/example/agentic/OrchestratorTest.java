@@ -19,6 +19,7 @@ import org.springframework.context.annotation.Primary;
 
 /** The engine's control flow, end to end, with Gradle faked out. */
 @SpringBootTest(properties = "agentic.runs=build/test-runs")
+@SuppressWarnings("unchecked") // the run view is untyped JSON (maps of maps)
 class OrchestratorTest {
 
     @TestConfiguration
@@ -164,7 +165,7 @@ class OrchestratorTest {
         assertThat(v.get("status")).isEqualTo("done");
         assertThat(run.spec().recipes()).containsExactly("refactor_link_service");
         assertThat(run.plan().version()).isEqualTo("1.0.1");
-        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat((java.util.List<?>) run.output("api_contract").get("added")).isEmpty();
         assertThat(run.workspace().read("src/main/java/com/example/shortener/service/LinkService.java"))
                 .contains("DailyCounts.perUtcDay(").doesNotContain("TreeMap", "new LinkNotFoundException(");
         assertThat(run.workspace().hasTag("v1.0.1")).isTrue();
@@ -177,7 +178,7 @@ class OrchestratorTest {
         assertThat(v.get("status")).isEqualTo("done");
         assertThat(run.spec().recipes()).containsExactly("alias_rules_docs");
         assertThat(run.plan().version()).isEqualTo("1.0.1");
-        assertThat(run.output("api_contract").get("added")).asList().isEmpty();
+        assertThat((java.util.List<?>) run.output("api_contract").get("added")).isEmpty();
         assertThat(run.workspace().log()).contains("test(alias_rules_docs)");
         assertThat(run.workspace().read("docs/aliases.md")).contains("Reserved words");
     }

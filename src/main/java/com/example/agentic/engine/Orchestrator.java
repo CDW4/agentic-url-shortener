@@ -55,7 +55,7 @@ public class Orchestrator {
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
 
-    public Orchestrator(Catalog catalog, Policy policy, BuildTool build, @Value("${agentic.runs:runs}") String runsDir,
+    public Orchestrator(Catalog catalog, Policy policy, BuildTool build, @Value("${agentic.runs:${user.home}/.agentic-sdlc/runs}") String runsDir,
                         RequirementsAgent requirements, RiskAgent risk, CodebaseAgent codebase, DesignAgent design,
                         ImplementationAgent impl, IntegrateAgent integrate, TestAgent tests, ContractAgent contract,
                         DocsAgent docs, ReleaseAgent release) {

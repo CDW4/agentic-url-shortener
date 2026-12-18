@@ -76,7 +76,7 @@ public class ContractAgent implements Agent {
 
     static TreeSet<String> operations(JsonNode openapi) {
         TreeSet<String> ops = new TreeSet<>();
-        openapi.path("paths").fields().forEachRemaining(p -> p.getValue().fieldNames().forEachRemaining(m -> ops.add(m.toUpperCase() + " " + p.getKey())));
+        openapi.path("paths").properties().forEach(p -> p.getValue().properties().forEach(m -> ops.add(m.getKey().toUpperCase() + " " + p.getKey())));
         return ops;
     }
 }
