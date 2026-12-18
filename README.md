@@ -189,3 +189,7 @@ model-backed requirements agent.
 
 Built with Claude as a coding assistant, as the brief allows. I directed the scope, design
 and review. All behaviour is covered by the tests above.
+
+## Rights
+
+Submitted for evaluation of my candidacy; all rights retained by me. See [LICENSE](LICENSE).
