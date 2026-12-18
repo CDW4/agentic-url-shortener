@@ -7,7 +7,7 @@ the release.
 
 ## Quick start
 
-Needs **Java 17 or newer** and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
+Needs **Java 17 or newer** (tested on 17, 21 and 25) and **git**. Nothing else: the Gradle wrapper downloads Gradle on first run.
 
 ```bash
 git clone https://github.com/CDW4/agentic-url-shortener.git
