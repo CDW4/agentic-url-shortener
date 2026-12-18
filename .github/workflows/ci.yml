@@ -4,6 +4,10 @@ on:
   pull_request:
 permissions:
   contents: read
+# A newer push to the same branch cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   unit:
     # The engine on every supported Java, and on Windows (CRLF checkout, like a developer laptop).
