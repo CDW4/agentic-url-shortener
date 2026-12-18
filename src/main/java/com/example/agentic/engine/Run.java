@@ -50,6 +50,7 @@ public class Run {
     List<Map<String, Object>> needs = List.of();
     List<Map<String, Object>> questions = List.of();
     int generation;
+    final java.util.concurrent.atomic.AtomicInteger inFlight = new java.util.concurrent.atomic.AtomicInteger();
     int executions, okExecutions, attempts, failedAttempts, retries, fallbacks, rollbacks, terminalRollbacks, replans;
     int approvalsRequested, approvalsDecided, approvalsReused;
 

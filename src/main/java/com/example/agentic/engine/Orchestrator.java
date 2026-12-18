@@ -181,7 +181,14 @@ public class Orchestrator {
         run.attempts++;
         int gen = run.generation;
         run.audit.add("orchestrator", "node_started", n.id, "agent=" + agent.name() + " attempt=" + n.attempts);
-        pool.submit(() -> execute(run, n, agent, gen));
+        run.inFlight.incrementAndGet();
+        pool.submit(() -> {
+            try {
+                execute(run, n, agent, gen);
+            } finally {
+                run.inFlight.decrementAndGet();
+            }
+        });
     }
 
     private void execute(Run run, Node n, Agent agent, int gen) {
@@ -456,12 +463,20 @@ public class Orchestrator {
     public Run resume(String runId, String by) {
         Run run = get(runId);
         requireHuman(by);
+        // Stages that were running in parallel when the person rejected may still be writing to the
+        // workspace. Let them finish (their results are discarded), then undo anything they wrote.
+        long deadline = System.nanoTime() + 60_000_000_000L;
+        while (run.inFlight.get() > 0 && System.nanoTime() < deadline) {
+            try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+        }
+        if (run.inFlight.get() > 0) throw new IllegalArgumentException("Stages are still finishing; try resume again in a moment");
         synchronized (run) {
             Node rejected = run.nodes.values().stream()
                     .filter(x -> x.state == State.FAILED && "rejected".equals(x.label)).findFirst().orElse(null);
             if (run.status != Run.Status.FAILED || rejected == null) {
                 throw new IllegalArgumentException("Only a run stopped by a rejection can be resumed");
             }
+            if (run.workspace.hasTag("pre_implementation")) run.workspace.resetTo("pre_implementation");
             run.generation++;
             run.status = Run.Status.RUNNING;
             run.message = "";
