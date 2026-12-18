@@ -9,20 +9,14 @@ the release.
 
 ```mermaid
 flowchart TD
-    R[Request] --> Q[Requirements]
-    Q --> K[Risk]
-    Q --> C[Code analysis<br/><i>brownfield</i>]
-    K --> D[Design]
-    C --> D
-    D --> I1[Change 1] & I2[Change 2]
-    I1 --> I3[Change 3]
-    I2 --> G[Integrate]
-    I3 --> G
-    G --> T[Tests] & S[Security scan] & A[API contract]
-    T --> O[Docs]
-    S --> O
-    A --> O
-    O --> L[Release<br/><i>sign-off</i>]
+    A[Request] --> B[Understand it]
+    B --> C[Plan the changes]
+    C --> D([Person approves risky changes])
+    D --> E[Build the changes]
+    E --> F[Tests] & G[Security] & H[API contract]
+    F & G & H --> I[Docs]
+    I --> J([Person signs off])
+    J --> K[Release]
 ```
 
 1. **Requirements** turns the text into known capabilities. If something is unclear, it asks.
@@ -66,18 +60,6 @@ agents do the work, the policy says what is allowed.**
 error budget left, and fewer than 3 stages running. The exit gate needs the stage's check to
 pass, for example the code compiles, tests pass, or there are no blocking findings.
 
-```mermaid
-flowchart LR
-    N[Not started] -->|entry gate passes| R[Running]
-    N -->|risky step| A[Needs approval]
-    A -->|approved| R
-    A -->|rejected| S[Stopped safely]
-    R -->|exit gate passes| D[Done]
-    R -->|check fails| B[Rolled back to checkpoint]
-    B -->|redo once| N
-    B -->|fails again| S
-```
-
 **When things go wrong**
 
 | Problem | Response | Limit |
@@ -113,8 +95,9 @@ Each scenario ran for real: Gradle compiled and tested the generated service. Th
 metrics, audit log and git history for each one are in [`examples/runs/`](examples/runs).
 
 ```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#4f46e5"}}}}%%
 xychart-beta
-    title "Generated tests passing per scenario (all with 96%+ line coverage)"
+    title "Tests passing per scenario"
     x-axis [Greenfield, Brownfield, Ambiguous, Rollback]
     y-axis "Tests" 0 --> 100
     bar [73, 94, 86, 81]
